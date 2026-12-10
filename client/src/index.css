@@ -230,3 +230,9 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: var(--surface); }
 }
+
+/* ───────────────────────── Host badge ─────────────────────────
+   Netlify adds a "Powered by Netlify" badge to free-plan sites. It covered the
+   tab bar, so it stays in the page but is never shown. (Netlify's own owner
+   toolbar, #nl-hud-frame, is left alone.) */
+#nl-badge-frame { display: none !important; }
