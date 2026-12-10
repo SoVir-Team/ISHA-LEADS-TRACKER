@@ -17,10 +17,10 @@ export default function Layout({ children }) {
             </span>
           </Link>
           <div className="ml-auto flex items-center gap-3">
-            <div className="text-right leading-tight">
+            <Link to="/account" className="rounded-lg px-2 py-1 text-right leading-tight hover:bg-white/10" title="My account">
               <div className="max-w-[9rem] truncate text-sm font-semibold">{user.name}</div>
               <div className="text-xs font-semibold uppercase tracking-wider text-gold">{user.role}</div>
-            </div>
+            </Link>
             <button
               onClick={logout}
               className="rounded-lg p-2 text-white/90 hover:bg-white/10"

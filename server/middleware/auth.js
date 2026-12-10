@@ -14,6 +14,10 @@ export async function requireAuth(req, res, next) {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(payload.sub);
     if (!user || !user.isActive) return res.status(401).json({ message: 'Account not active' });
+    // After a password change or reset, older logins (e.g. on another phone) are signed out.
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      return res.status(401).json({ message: 'Your password was changed. Please log in again.' });
+    }
     req.user = user;
     next();
   } catch {

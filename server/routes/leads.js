@@ -44,9 +44,16 @@ async function paginate(filter, page) {
   return { items, total, page: p, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
-// My Leads: only the current user's leads.
+function searchFilter(search) {
+  const text = String(search || '').trim().slice(0, 100);
+  if (!text) return {};
+  const rx = new RegExp(escapeRegex(text), 'i');
+  return { $or: [{ ownerName: rx }, { phone: rx }, { address: rx }] };
+}
+
+// My Leads: only the current user's leads, optionally searched.
 router.get('/mine', async (req, res) => {
-  res.json(await paginate({ createdBy: req.user._id }, req.query.page));
+  res.json(await paginate({ createdBy: req.user._id, ...searchFilter(req.query.search) }, req.query.page));
 });
 
 // All Leads (admin): search + filter by staff, status and date range.
@@ -60,10 +67,7 @@ router.get('/', requireRole('admin'), async (req, res) => {
     if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
     if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
   }
-  if (search && String(search).trim()) {
-    const rx = new RegExp(escapeRegex(String(search).trim().slice(0, 100)), 'i');
-    filter.$or = [{ ownerName: rx }, { phone: rx }, { address: rx }];
-  }
+  Object.assign(filter, searchFilter(search));
   res.json(await paginate(filter, page));
 });
 

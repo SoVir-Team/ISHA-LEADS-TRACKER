@@ -51,10 +51,12 @@ flowchart LR
 | | 👷 Staff | 🧑‍💼 Admin |
 |---|:---:|:---:|
 | Create a lead (with up to 3 photos) | ✅ | ✅ |
-| See and edit **their own** leads | ✅ | ✅ |
+| See, search and edit **their own** leads | ✅ | ✅ |
+| Change **their own** password | ✅ | ✅ |
 | Delete **their own** leads | ❌ | ✅ |
 | See **all leads** from everyone, with search and filters | ❌ | ✅ |
 | Add, deactivate or reactivate staff | ❌ | ✅ |
+| Reset a staff member's forgotten password | ❌ | ✅ |
 
 There's no public sign-up. Only an admin can create accounts.
 
@@ -113,6 +115,8 @@ sequenceDiagram
 - Passwords are stored **scrambled (hashed)**, never as plain text.
 - **Permissions are checked on the server**, so hiding a button isn't the only protection. Staff can never reach admin data, even by trying the API directly.
 - Each time the app is opened, the login is **renewed for another 7 days**.
+- **Password guessing is blocked:** after 10 wrong passwords for one account (or 30 from one network), login pauses for 15 minutes.
+- **Changing or resetting a password** signs that person out on all their other phones.
 
 ---
 

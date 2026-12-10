@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['admin', 'staff'], default: 'staff' },
     isActive: { type: Boolean, default: true },
+    // Logins issued before this time stop working (set when the password changes).
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true }
 );

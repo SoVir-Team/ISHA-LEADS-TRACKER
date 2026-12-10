@@ -10,6 +10,7 @@ import MyLeads from './pages/MyLeads'
 import LeadDetail from './pages/LeadDetail'
 import AllLeads from './pages/AllLeads'
 import AddStaff from './pages/AddStaff'
+import Account from './pages/Account'
 
 function Protected({ adminOnly = false, children }) {
   const { user, loading } = useAuth()
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="/leads/mine" element={<Protected><MyLeads /></Protected>} />
       <Route path="/leads/:id" element={<Protected><LeadDetail /></Protected>} />
       <Route path="/leads/:id/edit" element={<Protected><EditLead /></Protected>} />
+      <Route path="/account" element={<Protected><Account /></Protected>} />
       <Route path="/admin/leads" element={<Protected adminOnly><AllLeads /></Protected>} />
       <Route path="/admin/staff" element={<Protected adminOnly><AddStaff /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />

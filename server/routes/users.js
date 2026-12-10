@@ -23,13 +23,19 @@ router.post('/', async (req, res) => {
   res.status(201).json({ user: user.toPublic() });
 });
 
-// Turn a staff account off/on (e.g. when someone leaves). Their leads stay.
+// Turn a staff account off/on (e.g. when someone leaves), or set a new password if they forgot it.
 router.patch('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'User not found' });
   const user = await User.findById(req.params.id);
   if (!user) return res.status(404).json({ message: 'User not found' });
   if (user.role === 'admin') return res.status(400).json({ message: 'Admin accounts cannot be changed here' });
   if (typeof req.body?.isActive === 'boolean') user.isActive = req.body.isActive;
+  if (req.body?.password !== undefined) {
+    const password = String(req.body.password);
+    if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    user.passwordHash = await bcrypt.hash(password, 10);
+    user.passwordChangedAt = new Date(); // signs the staff member out of their other phones
+  }
   await user.save();
   res.json({ user: user.toPublic() });
 });

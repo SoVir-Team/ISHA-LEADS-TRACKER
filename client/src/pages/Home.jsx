@@ -42,6 +42,10 @@ export default function Home() {
       </div>
 
       <InstallBanner />
+
+      <Link to="/account" className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-navy hover:underline">
+        My account · Change password
+      </Link>
     </div>
   )
 }
