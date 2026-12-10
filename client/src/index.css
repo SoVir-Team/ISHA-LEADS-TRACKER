@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* ISHA brand colours (taken from the ishaliving.co.in logo and site) */
+@theme {
+  --color-navy: #003080;
+  --color-navy-dark: #002060;
+  --color-navy-light: #1f4fa8;
+  --color-ink: #0f1b2d;
+  --color-gold: #e6d3a3;
+  --color-gold-dark: #b89a52;
+  --color-mist: #eef1fa;
+  --font-sans: "Urbanist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-mist text-ink antialiased; }
+}
+
+/* Reusable building blocks (Tailwind v4 utilities so they can be combined) */
+@utility card { @apply rounded-2xl bg-white shadow-sm ring-1 ring-black/5; }
+@utility label { @apply mb-1.5 block text-sm font-semibold text-ink/80; }
+@utility input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-ink
+      placeholder:text-slate-400 focus:border-navy focus:ring-2 focus:ring-navy/20 focus:outline-none;
+  }
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold
+      transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+@utility btn-primary { @apply btn bg-navy text-white hover:bg-navy-dark; }
+@utility btn-outline { @apply btn border border-slate-300 bg-white text-ink hover:bg-slate-50; }
+@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }

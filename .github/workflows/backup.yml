@@ -1,0 +1,28 @@
+# Weekly backup of the database (the free MongoDB Atlas tier has no automatic backups).
+# Needs a repository secret named MONGODB_URI (GitHub > Settings > Secrets and variables > Actions).
+# Download backups from the Actions tab > "Weekly database backup" > a run > Artifacts.
+name: Weekly database backup
+
+on:
+  schedule:
+    - cron: '30 20 * * 0' # Every Sunday 20:30 UTC = Monday 02:00 IST
+  workflow_dispatch: {}   # also allows running it by hand
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: node server/scripts/backup.js
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isha-leads-backup-${{ github.run_number }}
+          path: backup/
+          retention-days: 90
