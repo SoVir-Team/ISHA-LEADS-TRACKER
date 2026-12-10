@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { api } from '../api'
+import { api, haptic, STATUSES } from '../api'
 import { useAuth } from '../context/AuthContext'
 import useLeads from '../hooks/useLeads'
 import LeadTable from '../components/LeadTable'
 import Pagination from '../components/Pagination'
 import PageHeader from '../components/PageHeader'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Spinner from '../components/Spinner'
+import SearchField from '../components/SearchField'
+import EmptyState from '../components/EmptyState'
+import { LeadListSkeleton } from '../components/Skeleton'
 import Icon from '../components/Icon'
 
 export default function MyLeads() {
@@ -17,20 +19,32 @@ export default function MyLeads() {
   const [params, setParams] = useSearchParams()
   const page = Number(params.get('page')) || 1
   const search = params.get('search') || ''
+  const status = params.get('status') || ''
   const [searchText, setSearchText] = useState(search)
-  const query = new URLSearchParams({ page: String(page), ...(search ? { search } : {}) })
+
+  const query = new URLSearchParams({ page: String(page) })
+  if (search) query.set('search', search)
+  if (status) query.set('status', status)
   const { data, error, loading, reload } = useLeads(`/leads/mine?${query}`)
 
-  // Search as you type, after a short pause. The search is kept in the address so "back" keeps it.
+  const update = (changes) => {
+    const next = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v)
+      else next.delete(k)
+    }
+    if (!('page' in changes)) next.delete('page')
+    setParams(next, { replace: true })
+  }
+
+  // Search as you type, after a short pause. Kept in the address so "back" keeps it.
   useEffect(() => {
     const t = setTimeout(() => {
-      const text = searchText.trim()
-      if (text !== search) setParams(text ? { search: text } : {}, { replace: true })
-    }, 400)
+      if (searchText.trim() !== search) update({ search: searchText.trim() })
+    }, 350)
     return () => clearTimeout(t)
-  }, [searchText, search, setParams])
+  }, [searchText]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const goToPage = (p) => setParams({ page: String(p), ...(search ? { search } : {}) })
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -38,9 +52,10 @@ export default function MyLeads() {
     setDeleting(true)
     try {
       await api(`/leads/${toDelete._id}`, { method: 'DELETE' })
+      haptic(20)
       toast.success('Lead deleted')
       setToDelete(null)
-      if (data.items.length === 1 && page > 1) goToPage(page - 1)
+      if (data.items.length === 1 && page > 1) update({ page: String(page - 1) })
       else reload()
     } catch (err) {
       toast.error(err.message)
@@ -49,42 +64,45 @@ export default function MyLeads() {
     }
   }
 
+  const filtered = Boolean(search || status)
+
   return (
     <div>
       <PageHeader
         title="My Leads"
-        subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'} ${search ? 'found' : 'collected'}` : ' '}
+        subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'} ${filtered ? 'found' : 'collected'}` : ' '}
         back="/"
-        action={
-          <Link to="/leads/new" className="btn-primary px-4 py-2.5 text-sm">
-            <Icon name="plus" className="h-4 w-4" /> New
+        actions={
+          <Link to="/leads/new" viewTransition className="icon-btn bg-accent-soft" aria-label="New lead">
+            <Icon name="plus" className="h-5 w-5" strokeWidth={2.5} />
           </Link>
         }
       />
 
-      {(search || (data && data.total > 0)) && (
-        <div className="relative mb-4">
-          <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input type="search" className="input pl-11" placeholder="Search name, phone or address"
-            value={searchText} onChange={(e) => setSearchText(e.target.value)} aria-label="Search my leads" />
+      <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-20 -mx-4 mb-4 space-y-3 bg-bg/85 px-4 pt-1 pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <SearchField value={searchText} onChange={setSearchText} label="Search my leads" />
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <button className="chip" aria-pressed={!status} onClick={() => update({ status: '' })}>All</button>
+          {STATUSES.map((s) => (
+            <button key={s} className="chip" aria-pressed={status === s} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
+          ))}
         </div>
-      )}
+      </div>
 
-      {error && <p className="card p-6 text-center font-semibold text-rose-600">{error}</p>}
-      {loading && !data && <Spinner />}
-      {data && data.items.length === 0 && search && (
-        <div className="card p-10 text-center font-semibold text-slate-500">No leads match "{search}"</div>
+      {error && <p className="card p-6 text-center font-semibold text-bad">{error}</p>}
+      {loading && !data && <LeadListSkeleton />}
+      {data && data.items.length === 0 && filtered && (
+        <EmptyState title="No matching leads" text="Try a different name, number or status." />
       )}
-      {data && data.items.length === 0 && !search && (
-        <div className="card p-10 text-center">
-          <p className="font-semibold text-slate-600">No leads yet</p>
-          <Link to="/leads/new" className="btn-primary mt-4">Create your first lead</Link>
-        </div>
+      {data && data.items.length === 0 && !filtered && (
+        <EmptyState icon="sparkle" title="No leads yet" text="Record your first site visit and it will appear here.">
+          <Link to="/leads/new" viewTransition className="btn-primary mt-5">Create your first lead</Link>
+        </EmptyState>
       )}
       {data && data.items.length > 0 && (
-        <div className={loading ? 'opacity-60 transition-opacity' : ''}>
+        <div className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
           <LeadTable leads={data.items} onDelete={isAdmin ? setToDelete : undefined} />
-          <Pagination page={data.page} pages={data.pages} total={data.total} onChange={goToPage} />
+          <Pagination page={data.page} pages={data.pages} total={data.total} onChange={(p) => update({ page: String(p) })} />
         </div>
       )}
 

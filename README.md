@@ -200,8 +200,8 @@ flowchart LR
 ```mermaid
 flowchart TB
     A["Open the website<br/>on a phone"] --> B{"Phone type"}
-    B -->|Android| C["Tap 'Install' on Home"]
-    B -->|iPhone| D["Share → Add to Home Screen"]
+    B -->|"Android / computer"| C["Tap 'Install' → confirm<br/>(one tap)"]
+    B -->|"iPhone / iPad"| D["Tap 'Install' → app shows<br/>Share → Add to Home Screen"]
     C & D --> E["'Leads by Isha' icon<br/>on the home screen"]
 
     E --> F["Opens full-screen,<br/>like a normal app"]
@@ -273,11 +273,17 @@ erDiagram
 
 ## 📲 Install the app (for staff)
 
-| Android (Chrome) | iPhone (Safari) |
+Open **isha-leads-tracker.netlify.app** and tap **Install** (on the login screen, Home or Account).
+
+| Device | What happens |
 |---|---|
-| 1. Open **isha-leads-tracker.netlify.app** | 1. Open the site in **Safari** |
-| 2. Log in | 2. Tap **Share** (square with arrow) |
-| 3. Tap **Install** on the Home screen | 3. Tap **Add to Home Screen** |
+| **Android** (Chrome, Edge, Samsung) | The phone's install box opens: tap **Install**. Done. |
+| **Windows / Mac computer** (Chrome, Edge) | The browser's install box opens: click **Install**. |
+| **iPhone / iPad** (any browser) | Apple doesn't let websites install themselves, so the app shows the exact steps for your phone: **⋯ → Share → Add to Home Screen**. |
+| **Opened from WhatsApp / Gmail** | The app offers **Open in Safari / Chrome** first, since in-app browsers can't install. |
+| **Safari on Mac** | **File → Add to Dock** (shown in the app). |
+
+The installed app opens full-screen with its own launch screen, follows the phone's light/dark mode, and works on phones, tablets and computers.
 
 ---
 

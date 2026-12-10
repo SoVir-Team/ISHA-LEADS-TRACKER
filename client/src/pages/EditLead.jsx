@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { api } from '../api'
+import { api, haptic } from '../api'
 import LeadForm from '../components/LeadForm'
 import PageHeader from '../components/PageHeader'
 import Spinner from '../components/Spinner'
@@ -21,8 +21,9 @@ export default function EditLead() {
   async function save(form) {
     try {
       await api(`/leads/${id}`, { method: 'PUT', body: form })
+      haptic(25)
       toast.success('Lead updated')
-      navigate(`/leads/${id}`, { replace: true })
+      navigate(`/leads/${id}`, { replace: true, viewTransition: true })
     } catch (err) {
       toast.error(err.message)
     }
@@ -30,9 +31,9 @@ export default function EditLead() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Edit Lead" back={`/leads/${id}`} />
+      <PageHeader title="Edit Lead" subtitle={lead?.ownerName} back={`/leads/${id}`} />
       {error ? (
-        <p className="card p-6 text-center font-semibold text-rose-600">{error}</p>
+        <p className="card p-6 text-center font-semibold text-bad">{error}</p>
       ) : !lead ? (
         <Spinner />
       ) : (

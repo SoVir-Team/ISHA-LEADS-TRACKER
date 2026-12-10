@@ -1,12 +1,14 @@
-const styles = {
-  Interested: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  'Not Interested': 'bg-rose-50 text-rose-700 ring-rose-600/20',
-  'Follow-up': 'bg-amber-50 text-amber-800 ring-amber-600/25',
+const STATUS_TONE = {
+  Interested: { text: 'text-ok', bg: 'bg-ok-soft', dot: 'bg-ok' },
+  'Not Interested': { text: 'text-bad', bg: 'bg-bad-soft', dot: 'bg-bad' },
+  'Follow-up': { text: 'text-warn', bg: 'bg-warn-soft', dot: 'bg-warn' },
 }
 
-export default function StatusBadge({ status }) {
+export default function StatusBadge({ status, className = '' }) {
+  const t = STATUS_TONE[status] || { text: 'text-muted', bg: 'bg-surface-2', dot: 'bg-faint' }
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${styles[status] || 'bg-slate-100 text-slate-700 ring-slate-300'}`}>
+    <span className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold whitespace-nowrap ${t.bg} ${t.text} ${className}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} aria-hidden="true" />
       {status}
     </span>
   )

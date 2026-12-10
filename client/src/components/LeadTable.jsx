@@ -1,88 +1,95 @@
 import { useNavigate } from 'react-router-dom'
-import { formatDate, photoUrl } from '../api'
+import { formatDate, initials, photoUrl, relativeDate } from '../api'
 import StatusBadge from './StatusBadge'
 import Icon from './Icon'
 
-// Leads as a table on larger screens and as tappable cards on phones.
-// showStaff: add a "Staff" column (All Leads). onDelete: show a delete button per row (admin's My Leads).
+function Thumb({ lead, size = 'h-12 w-12' }) {
+  return lead.photos?.[0] ? (
+    <img src={photoUrl(lead.photos[0].url, 160)} alt="" loading="lazy" decoding="async"
+      className={`${size} shrink-0 rounded-2xl object-cover ring-1 ring-line`} />
+  ) : (
+    <div className={`${size} flex shrink-0 items-center justify-center rounded-2xl bg-accent-soft font-[family-name:var(--font-display)] text-[0.9375rem] font-bold text-accent`}>
+      {initials(lead.ownerName)}
+    </div>
+  )
+}
+
+// Leads as an iOS-style list on phones/tablets and as a table on desktops.
+// showStaff: add who collected it (All Leads). onDelete: show a delete button (admin's My Leads).
 export default function LeadTable({ leads, showStaff = false, onDelete }) {
   const navigate = useNavigate()
-  const open = (id) => navigate(`/leads/${id}`)
+  const open = (id) => navigate(`/leads/${id}`, { viewTransition: true })
 
   const DeleteBtn = ({ lead }) => (
     <button
       onClick={(e) => { e.stopPropagation(); onDelete(lead) }}
-      className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+      className="icon-btn h-10 w-10 text-bad hover:bg-bad-soft"
       aria-label={`Delete lead ${lead.ownerName}`}
       title="Delete"
     >
-      <Icon name="trash" />
+      <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
     </button>
   )
 
-  const Thumb = ({ lead }) =>
-    lead.photos?.[0] ? (
-      <img src={photoUrl(lead.photos[0].url, 120)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-    ) : (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-mist text-navy/40">
-        <Icon name="image" />
-      </div>
-    )
-
   return (
     <>
-      {/* Phones: cards */}
-      <ul className="space-y-3 md:hidden">
+      {/* Phones & tablets */}
+      <ul className="group-list xl:hidden">
         {leads.map((l) => (
           <li key={l._id}>
-            <div role="button" tabIndex={0} onClick={() => open(l._id)} onKeyDown={(e) => e.key === 'Enter' && open(l._id)}
-              className="card flex items-center gap-3 p-3 active:bg-slate-50">
+            <div
+              role="link"
+              tabIndex={0}
+              onClick={() => open(l._id)}
+              onKeyDown={(e) => e.key === 'Enter' && open(l._id)}
+              className="flex cursor-pointer items-center gap-3.5 px-4 py-3 transition-colors active:bg-surface-2"
+            >
               <Thumb lead={l} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-bold">{l.ownerName}</span>
-                  <StatusBadge status={l.status} />
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="truncate t-headline">{l.ownerName}</span>
+                  <span className="shrink-0 t-caption text-faint">{relativeDate(l.createdAt)}</span>
                 </div>
-                <div className="truncate text-sm text-slate-600">{l.phone} · {l.address}</div>
-                <div className="mt-0.5 text-xs text-slate-400">
-                  {formatDate(l.createdAt)}
-                  {showStaff && <> · by <span className="font-semibold text-navy">{l.createdBy?.name || 'Unknown'}</span></>}
+                <div className="truncate text-sm text-muted">{l.address}</div>
+                <div className="mt-1 flex items-center gap-2">
+                  <StatusBadge status={l.status} />
+                  {showStaff && <span className="truncate t-caption text-faint">by <span className="font-semibold text-muted">{l.createdBy?.name || 'Unknown'}</span></span>}
                 </div>
               </div>
-              {onDelete ? <DeleteBtn lead={l} /> : <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-slate-300" />}
+              {onDelete ? <DeleteBtn lead={l} /> : <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-faint" strokeWidth={2.5} />}
             </div>
           </li>
         ))}
       </ul>
 
-      {/* Tablets and desktop: table */}
-      <div className="card hidden overflow-hidden md:block">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-navy text-xs uppercase tracking-wider text-white">
-            <tr>
-              <th className="px-4 py-3 font-semibold">Owner</th>
-              <th className="px-4 py-3 font-semibold">Phone</th>
-              <th className="px-4 py-3 font-semibold">Address</th>
-              <th className="px-4 py-3 font-semibold">Status</th>
-              {showStaff && <th className="px-4 py-3 font-semibold">Staff</th>}
-              <th className="px-4 py-3 font-semibold">Date</th>
-              {onDelete && <th className="px-4 py-3"><span className="sr-only">Delete</span></th>}
+      {/* Laptops & desktops */}
+      <div className="card hidden overflow-x-auto xl:block">
+        <table className="w-full text-left text-sm whitespace-nowrap">
+          <thead>
+            <tr className="t-overline text-faint">
+              <th className="px-5 py-3.5 font-bold">Owner</th>
+              <th className="hidden px-4 py-3.5 font-bold 2xl:table-cell">Phone</th>
+              <th className="px-4 py-3.5 font-bold">Address</th>
+              <th className="px-4 py-3.5 font-bold">Status</th>
+              {showStaff && <th className="px-4 py-3.5 font-bold">Collected by</th>}
+              <th className="px-4 py-3.5 font-bold">Date</th>
+              {onDelete && <th className="w-12 px-2"><span className="sr-only">Delete</span></th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {leads.map((l) => (
-              <tr key={l._id} onClick={() => open(l._id)} className="cursor-pointer hover:bg-mist/70">
-                <td className="px-4 py-3">
+              <tr key={l._id} onClick={() => open(l._id)} className="cursor-pointer border-t border-line transition-colors hover:bg-surface-2">
+                <td className="px-5 py-3">
                   <div className="flex items-center gap-3">
-                    <Thumb lead={l} />
-                    <span className="font-semibold">{l.ownerName}</span>
+                    <Thumb lead={l} size="h-10 w-10" />
+                    <span className="max-w-[12rem] truncate font-semibold">{l.ownerName}</span>
                   </div>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">{l.phone}</td>
-                <td className="max-w-[16rem] truncate px-4 py-3 text-slate-600">{l.address}</td>
-                <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
-                {showStaff && <td className="px-4 py-3 font-semibold text-navy">{l.createdBy?.name || 'Unknown'}</td>}
-                <td className="px-4 py-3 whitespace-nowrap text-slate-500">{formatDate(l.createdAt)}</td>
+                <td className="hidden px-4 py-3 text-muted tabular-nums 2xl:table-cell">{l.phone}</td>
+                <td className="max-w-[16rem] truncate px-3 py-3 text-muted">{l.address}</td>
+                <td className="px-3 py-3"><StatusBadge status={l.status} /></td>
+                {showStaff && <td className="px-4 py-3 font-semibold">{l.createdBy?.name || 'Unknown'}</td>}
+                <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDate(l.createdAt)}</td>
                 {onDelete && <td className="px-2 py-3 text-right"><DeleteBtn lead={l} /></td>}
               </tr>
             ))}

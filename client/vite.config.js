@@ -19,7 +19,11 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait',
+        display_override: ['standalone'],
+        orientation: 'any', // phones, tablets and desktops can rotate freely
+        categories: ['business', 'productivity'],
+        lang: 'en-IN',
+        dir: 'ltr',
         background_color: '#f8f6ef', // splash screen colour (matches the logo)
         theme_color: '#003080', // status bar colour (ISHA navy)
         icons: [
@@ -27,9 +31,15 @@ export default defineConfig({
           { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Long-press the app icon (Android) or right-click it (desktop) for these.
+        shortcuts: [
+          { name: 'Create lead', short_name: 'New lead', url: '/leads/new', icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'My leads', short_name: 'My leads', url: '/leads/mine', icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }] },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,webp,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,webp,svg,woff2}'],
+        globIgnores: ['splash/**'], // launch screens are only needed by iOS at install time
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
@@ -43,11 +53,6 @@ export default defineConfig({
               expiration: { maxEntries: 150, maxAgeSeconds: 30 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [0, 200] },
             },
-          },
-          {
-            urlPattern: ({ url }) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 60 * 60 } },
           },
           // API calls (/api/...) are never cached: lead data is always live.
         ],

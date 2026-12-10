@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { api, formatDate } from '../api'
+import { api, formatDate, haptic, initials } from '../api'
 import PageHeader from '../components/PageHeader'
-import Spinner from '../components/Spinner'
+import Sheet from '../components/Sheet'
+import { LeadListSkeleton } from '../components/Skeleton'
+import Icon from '../components/Icon'
 
 const empty = { name: '', email: '', password: '' }
 
@@ -10,6 +12,7 @@ export default function AddStaff() {
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
   const [users, setUsers] = useState(null)
+  const [manage, setManage] = useState(null) // staff member whose options sheet is open
   const [resetFor, setResetFor] = useState(null) // staff member whose password is being reset
   const [newPassword, setNewPassword] = useState('')
   const [resetting, setResetting] = useState(false)
@@ -25,6 +28,7 @@ export default function AddStaff() {
     setSaving(true)
     try {
       const d = await api('/users', { method: 'POST', body: form })
+      haptic(25)
       toast.success(`${d.user.name} added. Share the email and password with them.`)
       setForm(empty)
       load()
@@ -39,6 +43,7 @@ export default function AddStaff() {
     try {
       await api(`/users/${u.id}`, { method: 'PATCH', body: { isActive: !u.isActive } })
       toast.success(u.isActive ? `${u.name} can no longer log in` : `${u.name} can log in again`)
+      setManage(null)
       load()
     } catch (err) {
       toast.error(err.message)
@@ -61,80 +66,110 @@ export default function AddStaff() {
     }
   }
 
+  const active = users?.filter((u) => u.isActive).length
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="Add Staff" subtitle="Create a login for a team member" back="/" />
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title="Team" subtitle={users ? `${active} active member${active === 1 ? '' : 's'}` : ' '} back="/" />
 
-      <form onSubmit={submit} className="card space-y-4 p-5 sm:p-6">
-        <div>
-          <label htmlFor="name" className="label">Staff name *</label>
-          <input id="name" required className="input" autoComplete="off" value={form.name} onChange={set('name')} placeholder="Full name" />
-        </div>
-        <div>
-          <label htmlFor="email" className="label">Staff email *</label>
-          <input id="email" type="email" inputMode="email" required className="input" autoComplete="off" value={form.email} onChange={set('email')} placeholder="name@company.com" />
-        </div>
-        <div>
-          <label htmlFor="password" className="label">Password *</label>
-          <input id="password" type="text" required minLength={6} className="input" autoComplete="new-password" value={form.password} onChange={set('password')} placeholder="At least 6 characters" />
-          <p className="mt-1 text-xs text-slate-500">Visible so you can share it with the staff member.</p>
-        </div>
-        <button type="submit" className="btn-primary w-full" disabled={saving}>{saving ? 'Adding…' : 'Add staff'}</button>
-      </form>
-
-      <h2 className="mt-8 mb-3 text-lg font-bold text-navy-dark">Team</h2>
-      {!users ? (
-        <Spinner />
-      ) : (
-        <ul className="card divide-y divide-slate-100">
-          {users.map((u) => (
-            <li key={u.id} className="flex items-center gap-3 p-4">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold ${u.isActive ? 'bg-mist text-navy' : 'bg-slate-100 text-slate-400'}`}>
-                {u.name.charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className={`truncate font-semibold ${u.isActive ? '' : 'text-slate-400 line-through'}`}>{u.name}</span>
-                  {u.role === 'admin' && <span className="rounded bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase text-navy-dark">Admin</span>}
-                </div>
-                <div className="truncate text-sm text-slate-500">{u.email} · since {formatDate(u.createdAt)}</div>
-              </div>
-              {u.role !== 'admin' && (
-                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-                  <button onClick={() => { setResetFor(u); setNewPassword('') }}
-                    className="rounded-lg px-3 py-1.5 text-sm font-bold text-navy hover:bg-mist">
-                    Reset password
-                  </button>
-                  <button onClick={() => toggleActive(u)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-bold ${u.isActive ? 'text-rose-700 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50'}`}>
-                    {u.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {resetFor && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setResetFor(null)}>
-          <form onSubmit={resetPassword} className="card w-full max-w-sm space-y-4 p-5" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="lg:grid lg:grid-cols-[22rem_1fr] lg:items-start lg:gap-8">
+        <section>
+          <h2 className="mb-2.5 px-1 t-overline text-faint">Add a staff member</h2>
+          <form onSubmit={submit} className="card space-y-4 p-4 sm:p-5">
             <div>
-              <h2 className="text-lg font-bold">Reset password</h2>
-              <p className="mt-1 text-sm text-slate-600">Set a new password for <b>{resetFor.name}</b>. They will be signed out of other devices.</p>
+              <label htmlFor="name" className="label">Full name</label>
+              <input id="name" required className="input" autoComplete="off" autoCapitalize="words" value={form.name} onChange={set('name')} placeholder="e.g. Ravi Shetty" />
             </div>
             <div>
-              <label htmlFor="resetPw" className="label">New password</label>
-              <input id="resetPw" type="text" autoFocus required minLength={6} autoComplete="new-password" className="input"
-                value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" />
+              <label htmlFor="email" className="label">Email</label>
+              <input id="email" type="email" inputMode="email" autoCapitalize="none" required className="input" autoComplete="off" value={form.email} onChange={set('email')} placeholder="name@company.com" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" className="btn-outline" onClick={() => setResetFor(null)} disabled={resetting}>Cancel</button>
-              <button type="submit" className="btn-primary" disabled={resetting}>{resetting ? 'Saving…' : 'Set password'}</button>
+            <div>
+              <label htmlFor="password" className="label">Password</label>
+              <input id="password" type="text" required minLength={6} className="input" autoComplete="new-password" autoCapitalize="none" value={form.password} onChange={set('password')} placeholder="At least 6 characters" />
+              <p className="mt-1.5 t-caption text-faint">Shown so you can share it with them. They can change it later.</p>
             </div>
+            <button type="submit" className="btn-primary w-full" disabled={saving}>
+              <Icon name="userPlus" className="h-5 w-5" /> {saving ? 'Adding…' : 'Add staff member'}
+            </button>
           </form>
-        </div>
-      )}
+        </section>
+
+        <section className="mt-8 lg:mt-0">
+          <h2 className="mb-2.5 px-1 t-overline text-faint">Members</h2>
+          {!users ? (
+            <LeadListSkeleton rows={4} />
+          ) : (
+            <ul className="group-list">
+              {users.map((u) => {
+                const staff = u.role !== 'admin'
+                const Row = staff ? 'button' : 'div'
+                return (
+                  <li key={u.id}>
+                    <Row
+                      {...(staff ? { onClick: () => setManage(u), type: 'button' } : {})}
+                      className={`flex w-full items-center gap-3.5 px-4 py-3 text-left ${staff ? 'active:bg-surface-2' : ''}`}
+                    >
+                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                        u.role === 'admin' ? 'bg-navy text-gold' : u.isActive ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-faint'
+                      }`}>{initials(u.name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className={`truncate t-headline ${u.isActive ? '' : 'text-faint line-through'}`}>{u.name}</span>
+                          {u.role === 'admin' && <span className="rounded-md bg-gold-soft px-1.5 py-0.5 t-overline text-gold-strong">Admin</span>}
+                          {!u.isActive && <span className="rounded-md bg-bad-soft px-1.5 py-0.5 t-overline text-bad">Off</span>}
+                        </span>
+                        <span className="block truncate text-sm text-muted">{u.email}</span>
+                        <span className="block t-caption text-faint">Since {formatDate(u.createdAt)}</span>
+                      </span>
+                      {staff && <Icon name="moreV" className="h-5 w-5 shrink-0 text-faint" strokeWidth={2.6} />}
+                    </Row>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Options for one staff member */}
+      <Sheet open={Boolean(manage)} onClose={() => setManage(null)} title={manage?.name} description={manage?.email} size="sm">
+        {manage && (
+          <div className="group-list">
+            <button onClick={() => { setResetFor(manage); setNewPassword(''); setManage(null) }}
+              className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left font-semibold active:bg-surface-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name="key" className="h-[1.125rem] w-[1.125rem]" /></span>
+              Reset password
+            </button>
+            <button onClick={() => toggleActive(manage)}
+              className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left font-semibold active:bg-surface-2 ${manage.isActive ? 'text-bad' : 'text-ok'}`}>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${manage.isActive ? 'bg-bad-soft' : 'bg-ok-soft'}`}>
+                <Icon name={manage.isActive ? 'lock' : 'check'} className="h-[1.125rem] w-[1.125rem]" />
+              </span>
+              {manage.isActive ? 'Deactivate (block login)' : 'Activate (allow login)'}
+            </button>
+          </div>
+        )}
+        <p className="mt-3 px-1 t-caption text-faint">Deactivating keeps all their leads. You can turn them back on any time.</p>
+      </Sheet>
+
+      {/* Reset password */}
+      <Sheet
+        open={Boolean(resetFor)}
+        onClose={() => !resetting && setResetFor(null)}
+        title="Reset password"
+        description={resetFor ? `Set a new password for ${resetFor.name}. They'll be signed out of their other devices.` : ''}
+        size="sm"
+      >
+        <form onSubmit={resetPassword} className="space-y-4">
+          <div>
+            <label htmlFor="resetPw" className="label">New password</label>
+            <input id="resetPw" type="text" autoFocus required minLength={6} autoComplete="new-password" autoCapitalize="none" className="input"
+              value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" />
+          </div>
+          <button type="submit" className="btn-primary w-full" disabled={resetting}>{resetting ? 'Saving…' : 'Set password'}</button>
+        </form>
+      </Sheet>
     </div>
   )
 }

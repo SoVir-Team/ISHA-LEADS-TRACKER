@@ -51,10 +51,31 @@ function searchFilter(search) {
   return { $or: [{ ownerName: rx }, { phone: rx }, { address: rx }] };
 }
 
-// My Leads: only the current user's leads, optionally searched.
+const statusFilter = (status) => (LEAD_STATUSES.includes(status) ? { status } : {});
+
+// Counts for the Home dashboard: total, last 7 days, and per status.
+async function stats(match) {
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [total, week, groups] = await Promise.all([
+    Lead.countDocuments(match),
+    Lead.countDocuments({ ...match, createdAt: { $gte: weekAgo } }),
+    Lead.aggregate([{ $match: match }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+  ]);
+  const byStatus = Object.fromEntries(LEAD_STATUSES.map((s) => [s, 0]));
+  for (const g of groups) if (g._id in byStatus) byStatus[g._id] = g.n;
+  return { total, week, byStatus };
+}
+
+// My Leads: only the current user's leads, optionally searched / filtered by status.
 router.get('/mine', async (req, res) => {
-  res.json(await paginate({ createdBy: req.user._id, ...searchFilter(req.query.search) }, req.query.page));
+  const filter = { createdBy: req.user._id, ...searchFilter(req.query.search), ...statusFilter(req.query.status) };
+  res.json(await paginate(filter, req.query.page));
 });
+
+router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: req.user._id })));
+
+// Admin: the whole team's numbers.
+router.get('/stats', requireRole('admin'), async (req, res) => res.json(await stats({})));
 
 // All Leads (admin): search + filter by staff, status and date range.
 router.get('/', requireRole('admin'), async (req, res) => {

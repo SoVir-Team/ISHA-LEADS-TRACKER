@@ -1,4 +1,6 @@
-// Chrome/Android fires `beforeinstallprompt` once, often before React has rendered.
+import { detectInstallContext } from './installContext'
+
+// Chrome/Edge/Samsung Internet fire `beforeinstallprompt` once, often before React has rendered.
 // We catch it here (imported first in main.jsx) and let components use it later.
 let deferred = null
 const listeners = new Set()
@@ -33,8 +35,31 @@ export function onInstallChange(fn) {
 
 // Already running as an installed app?
 export const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.matchMedia('(display-mode: fullscreen)').matches ||
+  window.navigator.standalone === true
 
-// iPhone/iPad: no install prompt exists, users must use Share → Add to Home Screen.
-export const isIOS = () =>
-  /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+// Wait up to `ms` for Chrome/Edge to offer the install prompt (it can arrive a moment after load).
+export function waitForPrompt(ms = 2500) {
+  if (deferred) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const done = (ok) => { clearTimeout(t); listeners.delete(check); resolve(ok) }
+    const check = () => { if (deferred) done(true) }
+    const t = setTimeout(() => done(false), ms)
+    listeners.add(check)
+  })
+}
+
+// Web Install API (newer Chrome/Edge): installs this site in one tap.
+export const nativeInstall = () => navigator.install()
+
+// manual: ignore one-tap options and return the device's step-by-step context (for the guide).
+export function getInstallContext({ manual = false } = {}) {
+  return detectInstallContext({
+    ua: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+    standalone: isStandalone(),
+    hasPrompt: !manual && Boolean(deferred),
+    hasNativeInstall: !manual && typeof navigator.install === 'function',
+  })
+}

@@ -18,7 +18,21 @@ createRoot(document.getElementById('root')).render(
         <UpdatePrompt />
         <Toaster
           position="top-center"
-          toastOptions={{ duration: 3000, style: { fontFamily: 'Urbanist, sans-serif', fontWeight: 600 } }}
+          containerStyle={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
+          toastOptions={{
+            duration: 3000,
+            style: {
+              background: 'var(--surface)',
+              color: 'var(--fg)',
+              borderRadius: '999px',
+              padding: '10px 16px',
+              fontWeight: 600,
+              fontSize: '15px',
+              boxShadow: 'var(--shadow-lg), inset 0 0 0 1px var(--line)',
+            },
+            success: { iconTheme: { primary: 'var(--ok)', secondary: 'var(--surface)' } },
+            error: { iconTheme: { primary: 'var(--bad)', secondary: 'var(--surface)' } },
+          }}
         />
       </AuthProvider>
     </BrowserRouter>

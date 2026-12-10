@@ -6,20 +6,20 @@ import Icon from './Icon'
 
 export const MAX_PHOTOS = 3
 
-// Lets staff take/choose up to 3 photos. Each photo is compressed and uploaded right away,
-// so pressing Submit later is quick. `photos` is the list of uploaded {url, publicId}.
+// Up to 3 photos. Each is compressed and uploaded right away, so Save is quick.
+// `photos` is the list of uploaded {url, publicId}.
 export default function PhotoPicker({ photos, onChange, onBusyChange }) {
-  const inputRef = useRef(null)
+  const cameraRef = useRef(null)
+  const galleryRef = useRef(null)
   const [pending, setPending] = useState([]) // [{key, preview}]
 
   const slotsLeft = MAX_PHOTOS - photos.length - pending.length
 
   async function handleFiles(fileList) {
-    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'))
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name))
     if (!files.length) return
     if (files.length > slotsLeft) toast.error(`You can add ${MAX_PHOTOS} photos at most`)
-    const chosen = files.slice(0, Math.max(0, slotsLeft))
-    const jobs = chosen.map((file) => ({ key: crypto.randomUUID(), preview: URL.createObjectURL(file), file }))
+    const jobs = files.slice(0, Math.max(0, slotsLeft)).map((file) => ({ key: crypto.randomUUID(), preview: URL.createObjectURL(file), file }))
     if (!jobs.length) return
 
     setPending((p) => [...p, ...jobs])
@@ -40,43 +40,57 @@ export default function PhotoPicker({ photos, onChange, onBusyChange }) {
             return next
           })
         }
-      })
+      }),
     )
   }
 
   const remove = (publicId) => onChange((prev) => prev.filter((p) => p.publicId !== publicId))
+  const tile = 'relative aspect-square overflow-hidden rounded-2xl'
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-3">
-        {photos.map((p) => (
-          <div key={p.publicId} className="relative aspect-square overflow-hidden rounded-xl bg-mist">
-            <img src={photoUrl(p.url, 300)} alt="Lead photo" className="h-full w-full object-cover" />
+      <div className="grid grid-cols-3 gap-2.5">
+        {photos.map((p, i) => (
+          <div key={p.publicId} className={`${tile} bg-surface-2 ring-1 ring-line animate-rise`}>
+            <img src={photoUrl(p.url, 400)} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
             <button type="button" onClick={() => remove(p.publicId)}
-              className="absolute top-1 right-1 rounded-full bg-black/60 p-1.5 text-white" aria-label="Remove photo">
-              <Icon name="x" className="h-4 w-4" />
+              className="pressable absolute top-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+              aria-label={`Remove photo ${i + 1}`}>
+              <Icon name="x" className="h-4 w-4" strokeWidth={2.6} />
             </button>
           </div>
         ))}
         {pending.map((p) => (
-          <div key={p.key} className="relative aspect-square overflow-hidden rounded-xl bg-mist">
-            <img src={p.preview} alt="" className="h-full w-full object-cover opacity-50" />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs font-bold text-navy">
-              <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-navy/25 border-t-navy" />
+          <div key={p.key} className={`${tile} bg-surface-2`}>
+            <img src={p.preview} alt="" className="h-full w-full scale-105 object-cover opacity-60 blur-[2px]" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/20 text-xs font-bold text-white">
+              <div className="h-7 w-7 animate-[spin_0.8s_linear_infinite] rounded-full border-[2.5px] border-white/30 border-t-white" />
               Uploading
             </div>
           </div>
         ))}
         {slotsLeft > 0 && (
-          <button type="button" onClick={() => inputRef.current?.click()}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy/30 bg-white text-navy hover:bg-mist">
-            <Icon name="camera" className="h-7 w-7" />
-            <span className="text-xs font-bold">Add photo</span>
-          </button>
+          <>
+            <button type="button" onClick={() => cameraRef.current?.click()}
+              className={`${tile} pressable flex flex-col items-center justify-center gap-1.5 bg-accent-soft text-accent ring-1 ring-accent/20 ring-inset`}>
+              <Icon name="camera" className="h-7 w-7" />
+              <span className="text-xs font-bold">Take photo</span>
+            </button>
+            {slotsLeft > 1 && (
+              <button type="button" onClick={() => galleryRef.current?.click()}
+                className={`${tile} pressable flex flex-col items-center justify-center gap-1.5 bg-surface-2 text-muted ring-1 ring-line ring-inset`}>
+                <Icon name="image" className="h-7 w-7" />
+                <span className="text-xs font-bold">From gallery</span>
+              </button>
+            )}
+          </>
         )}
       </div>
-      <p className="mt-2 text-xs text-slate-500">Optional · up to {MAX_PHOTOS} photos · take a picture or pick from gallery</p>
-      <input ref={inputRef} type="file" accept="image/*" multiple hidden
+      <p className="mt-2.5 t-caption text-faint">Optional · up to {MAX_PHOTOS} photos · {photos.length}/{MAX_PHOTOS} added</p>
+      {/* capture opens the camera straight away on phones; the gallery input lets people pick existing photos */}
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { handleFiles(e.target.files); e.target.value = '' }} />
+      <input ref={galleryRef} type="file" accept="image/*" multiple hidden
         onChange={(e) => { handleFiles(e.target.files); e.target.value = '' }} />
     </div>
   )

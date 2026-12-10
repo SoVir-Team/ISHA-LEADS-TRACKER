@@ -45,3 +45,22 @@ export function formatDate(d, withTime = false) {
     ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
   })
 }
+
+// "Today", "Yesterday", "3 days ago", or a date for anything older than a week.
+export function relativeDate(d) {
+  const date = new Date(d)
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((startOf(new Date()) - startOf(date)) / 86400000)
+  if (days <= 0) return `Today, ${date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return `${days} days ago`
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+}
+
+export const initials = (name = '') =>
+  name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'
+
+// A light tap on Android phones (iPhones ignore this).
+export const haptic = (ms = 10) => {
+  try { navigator.vibrate?.(ms) } catch { /* not supported */ }
+}
