@@ -17,7 +17,8 @@ export async function connectDB() {
       console.log('Using in-memory MongoDB (data is lost when the server stops)');
     }
     if (!uri) throw new Error('MONGODB_URI is not set');
-    cached.promise = mongoose.connect(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
+    // dbName is set here so the connection string doesn't need to include it.
+    cached.promise = mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
   }
   try {
     cached.conn = await cached.promise;
