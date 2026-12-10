@@ -11,8 +11,9 @@ export default function Layout({ children }) {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
           <Link to="/" className="flex items-center gap-2.5">
             <img src="/isha-logo.webp" alt="ISHA" className="h-10 w-auto rounded-md" />
-            <span className="text-lg font-bold tracking-wide">
-              Leads
+            <span className="leading-tight">
+              <span className="block text-lg font-bold tracking-wide">Leads</span>
+              <span className="block text-xs font-semibold text-gold">by Isha</span>
             </span>
           </Link>
           <div className="ml-auto flex items-center gap-3">

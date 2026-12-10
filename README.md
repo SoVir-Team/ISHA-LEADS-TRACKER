@@ -1,4 +1,4 @@
-# ISHA Leads
+# Leads by Isha
 
 A simple, mobile-friendly web app where ISHA sales staff record leads from site visits (owner, phone, address, status, remarks, up to 3 photos), and admins see every lead in one place.
 

@@ -13,7 +13,7 @@ export default defineConfig({
       includeAssets: ['favicon-64.png', 'apple-touch-icon.png', 'isha-logo.webp', 'leads-logo.webp'],
       manifest: {
         name: 'Leads by Isha',
-        short_name: 'Isha Leads',
+        short_name: 'Leads by Isha',
         description: 'Field lead collection for the ISHA sales team',
         id: '/',
         start_url: '/',
