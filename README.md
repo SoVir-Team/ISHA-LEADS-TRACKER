@@ -1,66 +1,334 @@
-# Leads by Isha
+<div align="center">
 
-A simple, mobile-friendly web app where ISHA sales staff record leads from site visits (owner, phone, address, status, remarks, up to 3 photos), and admins see every lead in one place.
+<img src="client/public/leads-logo.webp" alt="Leads by Isha" width="260" />
 
-**Stack:** React (Vite + Tailwind) · Express · MongoDB Atlas · Cloudinary (photos) · Netlify (hosting)
+### The ISHA sales team's site-visit notebook, as a phone app.
 
-## Features
-- **Login** for Admin and Staff (no public sign-up; admins create staff accounts)
-- **Staff:** Create Lead, My Leads (table on desktop / cards on phone), lead detail with photos, edit own leads
-- **Admin:** all of the above, plus delete own leads, **All Leads** (staff name column, search, filter by staff / status / date) and **Add Staff** (create, deactivate, reactivate logins)
-- Photos are compressed on the phone (~250 KB) and uploaded straight to Cloudinary; only the URL is stored in MongoDB
+[![Live app](https://img.shields.io/badge/Live_app-isha--leads--tracker.netlify.app-003080?style=for-the-badge)](https://isha-leads-tracker.netlify.app)
 
-## Project layout
+![React](https://img.shields.io/badge/React-Vite_+_Tailwind-61DAFB?logo=react&logoColor=white)
+![Express](https://img.shields.io/badge/Express-Node.js-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
+![Cloudinary](https://img.shields.io/badge/Photos-Cloudinary-3448C5?logo=cloudinary&logoColor=white)
+![Netlify](https://img.shields.io/badge/Hosted_on-Netlify-00C7B7?logo=netlify&logoColor=white)
+![PWA](https://img.shields.io/badge/Installable-PWA-5A0FC8?logo=pwa&logoColor=white)
+
+</div>
+
+---
+
+## 📖 The story in 30 seconds
+
+> **Before:** ISHA salespeople visit homes and construction sites every day and write each lead (owner, phone, address, interest) in a notebook. As the notebooks fill up, leads get lost and are hard to find.
+>
+> **After:** staff open **Leads by Isha** on their phone, fill a short form, snap up to 3 photos, and tap **Submit**. Every lead is stored safely in one place, and the admin can search and filter every lead from every salesperson in seconds.
+
+---
+
+## 🗺️ How the project was built
+
+```mermaid
+flowchart LR
+    A["💡 Idea<br/>Replace paper notebooks"] --> B["📝 Plan<br/>Features, roles,<br/>stack, hosting"]
+    B --> C["🛠️ Build<br/>Web app + API"]
+    C --> D["☁️ Connect<br/>Database + photo<br/>storage"]
+    D --> E["🚀 Go live<br/>GitHub → Netlify"]
+    E --> F["📱 PWA<br/>Installable app<br/>with new logo"]
 ```
-server/app.js              Express app (all API routes)       server/index.js   local / VPS server
-server/models, routes      data models and API endpoints      server/scripts    seed admin, backup
-netlify/functions/api.js   runs server/app.js on Netlify      netlify.toml      build + redirects
-client/                    React app (pages, components)
+
+| Step | What happened |
+|---|---|
+| **1. Plan** | Listed the features (login, create lead, my leads, all leads, add staff) and two roles. Chose a stack that's **free to host**, handles **5,000+ leads with photos**, and works well on **phones**. |
+| **2. Build** | Built the web app with a mobile-first design in ISHA's navy and gold, and tested it with **5,000 sample leads** (every search answered in under 25 ms). |
+| **3. Connect** | Set up **MongoDB Atlas** for lead data and **Cloudinary** for photos, both on free plans. |
+| **4. Go live** | Pushed the code to GitHub. **Netlify** builds and publishes the site automatically on every push. |
+| **5. PWA** | Made it installable with the **"Leads by Isha"** icon, an offline banner, update notifications and automatic login renewal. |
+
+---
+
+## 👥 Who can do what
+
+| | 👷 Staff | 🧑‍💼 Admin |
+|---|:---:|:---:|
+| Create a lead (with up to 3 photos) | ✅ | ✅ |
+| See and edit **their own** leads | ✅ | ✅ |
+| Delete **their own** leads | ❌ | ✅ |
+| See **all leads** from everyone, with search and filters | ❌ | ✅ |
+| Add, deactivate or reactivate staff | ❌ | ✅ |
+
+There's no public sign-up. Only an admin can create accounts.
+
+---
+
+## 🏗️ The big picture
+
+```mermaid
+flowchart TB
+    subgraph Phone["📱 Staff phone / browser"]
+        UI["Leads by Isha app<br/>(React PWA)"]
+    end
+
+    subgraph Netlify["☁️ Netlify (free)"]
+        CDN["Website files<br/>served worldwide"]
+        API["API<br/>(Express running as<br/>Netlify Functions)"]
+    end
+
+    DB[("🗄️ MongoDB Atlas<br/>lead and user data<br/>(Mumbai)")]
+    IMG[("🖼️ Cloudinary<br/>lead photos")]
+
+    UI -- "loads app" --> CDN
+    UI -- "login, leads, staff" --> API
+    API --> DB
+    UI -- "uploads photos directly" --> IMG
+    API -. "gives upload permission<br/>and deletes old photos" .-> IMG
 ```
 
-## Run locally (no accounts needed)
-Needs Node.js 20+.
+**Simply put:**
+- **Netlify** serves the app and runs the **API**, the part that checks logins and permissions.
+- **MongoDB Atlas** stores the text: leads and user accounts.
+- **Cloudinary** stores the photos. The database keeps only a link to each photo, which keeps it small and fast.
+
+---
+
+## ✨ Main features and how they work
+
+### 🔐 1. Login and roles
+
+```mermaid
+sequenceDiagram
+    actor U as Staff / Admin
+    participant App
+    participant API
+    participant DB as Database
+
+    U->>App: Email + password
+    App->>API: Log in
+    API->>DB: Find user, check password
+    DB-->>API: User found (role: staff or admin)
+    API-->>App: Login pass (valid 7 days) + role
+    App-->>U: Home screen with the right buttons
+    Note over App,API: Every later request carries the login pass.<br/>The API checks it AND the role every time.
+```
+
+- Passwords are stored **scrambled (hashed)**, never as plain text.
+- **Permissions are checked on the server**, so hiding a button isn't the only protection. Staff can never reach admin data, even by trying the API directly.
+- Each time the app is opened, the login is **renewed for another 7 days**.
+
+---
+
+### 📝 2. Create a lead (with photos)
+
+```mermaid
+sequenceDiagram
+    actor S as Staff
+    participant App
+    participant API
+    participant C as Cloudinary
+    participant DB as Database
+
+    S->>App: Fill form + pick photos
+    App->>App: Shrink each photo<br/>(~4 MB → ~250 KB)
+    App->>API: May I upload?
+    API-->>App: One-time signed permission
+    App->>C: Upload photo directly
+    C-->>App: Photo link
+    S->>App: Tap Submit
+    App->>API: Save lead + photo links
+    API->>DB: Store lead (linked to this staff member)
+    App-->>S: ✅ "Lead created successfully"
+```
+
+**Form fields:** owner name · phone (10-digit check) · site address · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
+
+**Why this design?**
+- Photos are **compressed on the phone**, so uploads stay fast even on mobile data.
+- Photos go **straight to Cloudinary**, not through our server, which keeps the server light and free.
+- If saving fails (bad signal), **everything typed stays in the form**. Just tap Submit again.
+
+---
+
+### 📋 3. My Leads and the lead details page
+
+```mermaid
+flowchart LR
+    A["My Leads"] -->|"20 per page,<br/>newest first"| B["📱 Phone: cards<br/>💻 Desktop: table"]
+    B -->|"tap a lead"| C["Lead details<br/>all fields + photos"]
+    C --> D["📞 Call / WhatsApp"]
+    C --> E["✏️ Edit<br/>(owner only)"]
+    C --> F["🗑️ Delete<br/>(admin, own leads only)"]
+    F --> G["Photos also removed<br/>from Cloudinary"]
+```
+
+---
+
+### 🔎 4. All Leads (admin)
+
+```mermaid
+flowchart LR
+    A["Admin opens All Leads"] --> B{"Filters"}
+    B --> B1["🔍 Search<br/>name / phone / address"]
+    B --> B2["👤 Staff member"]
+    B --> B3["🏷️ Status"]
+    B --> B4["📅 Date range"]
+    B1 & B2 & B3 & B4 --> C["API asks the database<br/>for only the matching page"]
+    C --> D["Results with a<br/>Staff Name column"]
+```
+
+- Filtering happens **in the database**, and only 20 rows are sent at a time, so it stays fast with **thousands of leads**.
+- Filters are kept in the page address, so opening a lead and pressing back keeps your filters.
+
+---
+
+### 👤 5. Add staff (admin)
+
+```mermaid
+flowchart LR
+    A["Admin enters<br/>name, email, password"] --> B["API checks:<br/>valid email, not a duplicate"]
+    B --> C["New staff account<br/>(password hashed)"]
+    C --> D["Admin shares login<br/>with the staff member"]
+    C -.-> E["Deactivate later<br/>if someone leaves:<br/>can't log in, leads stay"]
+```
+
+---
+
+### 📱 6. Installable app (PWA)
+
+```mermaid
+flowchart TB
+    A["Open the website<br/>on a phone"] --> B{"Phone type"}
+    B -->|Android| C["Tap 'Install' on Home"]
+    B -->|iPhone| D["Share → Add to Home Screen"]
+    C & D --> E["'Leads by Isha' icon<br/>on the home screen"]
+
+    E --> F["Opens full-screen,<br/>like a normal app"]
+    F --> G["App files stored on the phone<br/>→ opens instantly"]
+    F --> H["No signal?<br/>App still opens + offline banner"]
+    F --> I["New version deployed?<br/>'Refresh' prompt"]
+```
+
+| What's stored on the phone | Why |
+|---|---|
+| ✅ App files (screens, styles, logo) | Opens instantly |
+| ✅ Up to 150 photo thumbnails | Lists load faster |
+| ❌ Lead data | Always live from the server, so nothing sensitive stays on the phone |
+
+---
+
+## 🗄️ What's stored
+
+```mermaid
+erDiagram
+    USER ||--o{ LEAD : creates
+    USER {
+        string name
+        string email
+        string password "hashed"
+        string role "admin or staff"
+        bool isActive
+    }
+    LEAD {
+        string ownerName
+        string phone
+        string address
+        string status "Interested / Not Interested / Follow-up"
+        string remarks
+        list photos "up to 3 Cloudinary links"
+        date createdAt
+    }
+```
+
+---
+
+## 🧰 Tech stack, and why
+
+| Layer | Tool | Why it was chosen |
+|---|---|---|
+| App (frontend) | **React + Vite + Tailwind** | Fast, mobile-friendly, easy to turn into a PWA |
+| API (backend) | **Node.js + Express** | Simple, and the team already knows the MERN stack |
+| Database | **MongoDB Atlas** (free M0, Mumbai) | Free, and lead text is tiny (5,000 leads ≈ 5 MB) |
+| Photos | **Cloudinary** (free) | Keeps heavy images out of the database, resizes on the fly |
+| Hosting | **Netlify** (free) | No sleeping server, global CDN, allowed for company use |
+| Installable app | **vite-plugin-pwa** | Adds the app icon, offline support and update prompts |
+
+---
+
+## 💰 Running cost: ₹0
+
+| Service | Free plan | Our expected use |
+|---|---|---|
+| Netlify | Monthly credit allowance | Light: photos aren't served from Netlify |
+| MongoDB Atlas | 512 MB | ~5 MB for 5,000 leads |
+| Cloudinary | 25 credits / month | ~12–15 at 5,000 leads with photos |
+
+**Built-in safety nets:**
+- 🗓️ **Weekly backup** of all leads every Monday (GitHub Actions), since the free database has no backups of its own
+- 🔎 Usage alerts and uptime monitoring recommended (see setup)
+- 🔁 **No lock-in:** the same code can move to a VPS without changes
+
+---
+
+## 📲 Install the app (for staff)
+
+| Android (Chrome) | iPhone (Safari) |
+|---|---|
+| 1. Open **isha-leads-tracker.netlify.app** | 1. Open the site in **Safari** |
+| 2. Log in | 2. Tap **Share** (square with arrow) |
+| 3. Tap **Install** on the Home screen | 3. Tap **Add to Home Screen** |
+
+---
+
+## ⚙️ For developers
+
+<details>
+<summary><b>Run it on your computer (no accounts needed)</b></summary>
+
+Needs **Node.js 20+**.
+
 ```bash
 npm install
 npm --prefix client install
-cp .env.example .env        # then set USE_MEMORY_DB=1, JWT_SECRET, SEED_ADMIN_EMAIL/PASSWORD
+cp .env.example .env     # set USE_MEMORY_DB=1, JWT_SECRET, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
 npm run dev
 ```
-Open http://localhost:5173. With `USE_MEMORY_DB=1` the app uses a temporary database (wiped on restart) and creates the seed admin automatically. Add `DEMO_LEADS=5000` to fill it with test leads. Photo upload needs the Cloudinary keys (step 2 below).
 
-## Going live: one-time setup
+Open **http://localhost:5173**. `USE_MEMORY_DB=1` uses a temporary database (wiped on restart) and creates the admin automatically. Add `DEMO_LEADS=5000` for sample data. Photo upload needs the Cloudinary keys.
+</details>
 
-### 1. MongoDB Atlas (database)
-1. Create a free account at mongodb.com/atlas, then create an **M0 (free)** cluster in **Mumbai (ap-south-1)**.
-2. *Database Access*: add a database user with a strong password.
-3. *Network Access*: allow `0.0.0.0/0` (Netlify functions have no fixed IP).
-4. *Connect → Drivers*: copy the connection string, put `isha_leads` before the `?`, and use it as `MONGODB_URI`.
+<details>
+<summary><b>Go live (one-time setup)</b></summary>
 
-### 2. Cloudinary (photos)
-1. Create a free account at cloudinary.com.
-2. From the dashboard, copy **Cloud name**, **API key** and **API secret** into `CLOUDINARY_*`.
+1. **MongoDB Atlas:** free M0 cluster (Mumbai) → database user → Network Access `0.0.0.0/0` → copy the connection string.
+2. **Cloudinary:** free account → copy Cloud name, API key, API secret.
+3. **First admin:** put the real values in `.env`, remove `USE_MEMORY_DB`, then run `npm run seed`.
+4. **Netlify:** Import from Git → pick the repo (settings come from `netlify.toml`) → add these environment variables:
+   `MONGODB_URI` · `JWT_SECRET` · `CLOUDINARY_CLOUD_NAME` · `CLOUDINARY_API_KEY` · `CLOUDINARY_API_SECRET`
+   → Deploy → set **visibility to Public**.
+5. **Backups:** GitHub → Settings → Secrets → Actions → add `MONGODB_URI`.
+6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
 
-### 3. Create the first admin
-Put the real `MONGODB_URI` in `.env`, remove `USE_MEMORY_DB`, set `SEED_ADMIN_*`, then run:
-```bash
-npm run seed
+Every push to `main` redeploys automatically.
+</details>
+
+<details>
+<summary><b>Project folders</b></summary>
+
 ```
+client/          the app people use (React PWA)
+server/          the API: logins, leads, staff, photo permissions
+netlify/         runs the API on Netlify
+netlify.toml     build and hosting settings
+.github/         weekly database backup
+```
+</details>
 
-### 4. Netlify (hosting)
-1. Push this folder to a GitHub repository.
-2. On netlify.com: *Add new site → Import from GitHub* → pick the repo. The build settings come from `netlify.toml` automatically.
-3. *Site configuration → Environment variables*: add `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
-4. Deploy. Every push to the main branch redeploys. Each deploy uses free-plan credits, so test locally and push finished work.
-5. **Custom domain (recommended):** *Domain management → Add domain* e.g. `leads.ishaliving.co.in`, then add the CNAME record Netlify shows at your domain provider. Keeping one address means staff never have to reinstall the app later (PWA) or after a move to a VPS.
-6. Turn on usage alerts in Netlify billing, and add a free UptimeRobot monitor for `https://<your-site>/api/health`.
+---
 
-### 5. Weekly backups
-In the GitHub repo: *Settings → Secrets and variables → Actions → New secret* `MONGODB_URI`. The workflow `.github/workflows/backup.yml` exports all leads every Monday 02:00 IST (download from the *Actions* tab; kept 90 days). Run `npm run backup` to back up manually.
+## 🛣️ What's next
 
-## Moving to a VPS later
-The same code runs as a normal server: install Node, `npm ci && npm run build`, start `node server/index.js` with PM2, let Nginx serve `client/dist` and proxy `/api` to port 5000, add HTTPS with Let's Encrypt, then point the domain's DNS at the VPS.
+- [ ] **Full offline saving:** save leads and photos with no signal and upload automatically later (only if staff need it)
+- [ ] **Company address:** move to `leads.ishaliving.co.in` (best done before everyone installs the app)
 
-## Notes
-- Phone numbers: 10-digit Indian mobile numbers (starting 6–9).
-- Deleting a lead also deletes its photos from Cloudinary. A photo removed from the form before submitting stays in Cloudinary (harmless, uses a little storage).
-- Deactivated staff can't log in; their leads stay visible to admins.
+<div align="center">
+<br/>
+<sub>Built for the ISHA Home Automation sales team · <b>Leads by Isha</b></sub>
+</div>
