@@ -17,6 +17,7 @@ router.post('/login', async (req, res) => {
   res.json({ token: signToken(user), user: user.toPublic() });
 });
 
-router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));
+// Called when the app opens. Returns a fresh 7-day token, so regular users stay logged in.
+router.get('/me', requireAuth, (req, res) => res.json({ token: signToken(req.user), user: req.user.toPublic() }));
 
 export default router;

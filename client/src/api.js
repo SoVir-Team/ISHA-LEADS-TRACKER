@@ -14,7 +14,9 @@ export async function api(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   } catch {
-    throw new Error('No internet connection. Please check your network and try again.')
+    const err = new Error('No internet connection. Please check your network and try again.')
+    err.status = 0
+    throw err
   }
 
   const data = await res.json().catch(() => ({}))
@@ -23,7 +25,9 @@ export async function api(path, { method = 'GET', body } = {}) {
       setToken(null)
       window.dispatchEvent(new Event('auth:logout'))
     }
-    throw new Error(data.message || 'Something went wrong, please try again')
+    const err = new Error(data.message || 'Something went wrong, please try again')
+    err.status = res.status
+    throw err
   }
   return data
 }

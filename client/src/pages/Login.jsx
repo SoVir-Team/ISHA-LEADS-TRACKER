@@ -25,9 +25,11 @@ export default function Login() {
     <div className="flex min-h-dvh flex-col bg-gradient-to-b from-navy-dark via-navy to-navy-light px-4">
       <div className="m-auto w-full max-w-sm py-10">
         <div className="mb-8 text-center">
-          <img src="/isha-logo.webp" alt="ISHA Home Automation" className="mx-auto h-24 w-auto rounded-xl shadow-lg" />
-          <h1 className="mt-5 text-3xl font-extrabold text-white">ISHA Leads</h1>
-          <p className="mt-1 font-medium text-gold">Field lead collection</p>
+          <div className="mx-auto w-52 rounded-3xl bg-[#f8f6ef] px-6 py-5 shadow-xl ring-1 ring-gold/40">
+            <img src="/leads-logo.webp" alt="Leads by Isha" className="w-full" />
+          </div>
+          <h1 className="sr-only">Leads by Isha</h1>
+          <p className="mt-5 font-medium text-gold">Field lead collection</p>
         </div>
 
         <form onSubmit={submit} className="card space-y-4 p-6">

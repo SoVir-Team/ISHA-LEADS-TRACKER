@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Icon from '../components/Icon'
+import InstallBanner from '../components/InstallBanner'
 
 const cards = [
   { to: '/leads/new', title: 'Create Lead', text: 'Record a new site visit', icon: 'plus', primary: true },
@@ -39,6 +40,8 @@ export default function Home() {
           </Link>
         ))}
       </div>
+
+      <InstallBanner />
     </div>
   )
 }
