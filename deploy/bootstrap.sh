@@ -7,6 +7,7 @@
 # What it adds (and nothing else):
 #   - a new user `isha` (no sudo rights) that owns everything for this app: ~isha/isha-leads
 #   - `isha`'s own PM2 with its own startup service (pm2-isha); other users' PM2 is untouched
+#   - a logrotate rule for that PM2's logs only (/etc/logrotate.d/isha-leads)
 #   - one Nginx site file (isha-leads-api) for <api host>, plus its HTTPS certificate
 #   - an SSH key that only GitHub Actions uses to log in as `isha`
 # It does not upgrade packages, change the firewall, SSH settings, Node, or other sites.
@@ -49,26 +50,22 @@ if ! id "$APP_USER" >/dev/null 2>&1; then
 fi
 install -d -m 700 -o "$APP_USER" -g "$APP_USER" "$ROOT" "$ROOT/releases" "$ROOT/shared" "$HOME_DIR/.ssh"
 
-echo "== GitHub Actions login key"
-NEW_KEY=""
-if ! grep -qs "github-actions-isha-leads" "$HOME_DIR/.ssh/authorized_keys"; then
-  tmp="$(mktemp -d)"
-  ssh-keygen -q -t ed25519 -N "" -C "github-actions-isha-leads" -f "$tmp/key"
-  echo "no-port-forwarding,no-agent-forwarding,no-X11-forwarding $(cat "$tmp/key.pub")" >> "$HOME_DIR/.ssh/authorized_keys"
-  NEW_KEY="$(cat "$tmp/key")"
-  rm -rf "$tmp" # the private key is shown once below and not kept on the server
-fi
-chown "$APP_USER:$APP_USER" "$HOME_DIR/.ssh/authorized_keys"
-chmod 600 "$HOME_DIR/.ssh/authorized_keys"
-
 echo "== PM2 for $APP_USER (starts the API after a reboot)"
 env PATH="$PATH" pm2 startup systemd -u "$APP_USER" --hp "$HOME_DIR" >/dev/null
 sudo -u "$APP_USER" -H pm2 save --force >/dev/null
-if ! sudo -u "$APP_USER" -H pm2 ls | grep -q pm2-logrotate; then
-  sudo -u "$APP_USER" -H pm2 install pm2-logrotate >/dev/null
-fi
-sudo -u "$APP_USER" -H pm2 set pm2-logrotate:max_size 10M >/dev/null
-sudo -u "$APP_USER" -H pm2 set pm2-logrotate:retain 3 >/dev/null
+
+echo "== Log rotation for $APP_USER's PM2 logs (Ubuntu's logrotate, nothing to install)"
+cat > /etc/logrotate.d/isha-leads <<EOF
+$HOME_DIR/.pm2/logs/*.log {
+    su $APP_USER $APP_USER
+    size 10M
+    rotate 3
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
+EOF
 
 echo "== Nginx site for $API_HOST"
 if [ ! -f "$SITE" ]; then
@@ -79,15 +76,32 @@ if [ ! -f "$SITE" ]; then
     fail "Nginx rejected the new site; it was removed again and nothing else changed"
   fi
   systemctl reload nginx
+else
+  echo "Site already exists, left as it is"
+fi
+
+# Retried on every run until the site has a certificate.
+if ! grep -q ssl_certificate "$SITE"; then
   echo "== HTTPS certificate"
   if [ -n "$EMAIL" ]; then
     certbot --nginx -d "$API_HOST" --non-interactive --agree-tos -m "$EMAIL" --redirect
   else
     certbot --nginx -d "$API_HOST" --non-interactive --agree-tos --redirect
   fi
-else
-  echo "Site already exists, left as it is"
 fi
+
+# Last, so the key is always printed: it is shown once and not kept on the server.
+echo "== GitHub Actions login key"
+NEW_KEY=""
+if ! grep -qs "github-actions-isha-leads" "$HOME_DIR/.ssh/authorized_keys"; then
+  tmp="$(mktemp -d)"
+  ssh-keygen -q -t ed25519 -N "" -C "github-actions-isha-leads" -f "$tmp/key"
+  echo "no-port-forwarding,no-agent-forwarding,no-X11-forwarding $(cat "$tmp/key.pub")" >> "$HOME_DIR/.ssh/authorized_keys"
+  NEW_KEY="$(cat "$tmp/key")"
+  rm -rf "$tmp"
+fi
+chown "$APP_USER:$APP_USER" "$HOME_DIR/.ssh/authorized_keys"
+chmod 600 "$HOME_DIR/.ssh/authorized_keys"
 
 echo
 echo "================ Done. Add these to GitHub ================"
