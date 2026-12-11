@@ -59,6 +59,8 @@ async function seedDemoLeads(admin, count, bcrypt) {
     address: `${(i % 200) + 1}, ${['MG Road', 'Temple Street', 'Beach Road', 'Station Road'][i % 4]}, ${areas[i % areas.length]}`,
     status: LEAD_STATUSES[i % 3],
     remarks: i % 2 ? 'Wants lighting and curtain automation' : '',
+    // Every third demo lead has no area, like leads saved before the Area field existed.
+    area: i % 3 === 2 ? '' : areas[i % areas.length],
     createdBy: creators[i % creators.length]._id,
     createdAt: new Date(now - i * 3600_000),
   }));

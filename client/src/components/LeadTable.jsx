@@ -15,7 +15,7 @@ function Thumb({ lead, size = 'h-12 w-12' }) {
 }
 
 // Leads as an iOS-style list on phones/tablets and as a table on desktops.
-// showStaff: add who collected it (All Leads). onDelete: show a delete button (admin's My Leads).
+// showStaff: add who collected it (All Leads). onDelete: show a delete button (My Leads).
 export default function LeadTable({ leads, showStaff = false, onDelete }) {
   const navigate = useNavigate()
   const open = (id) => navigate(`/leads/${id}`, { viewTransition: true })
@@ -50,7 +50,9 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
                   <span className="truncate t-headline">{l.ownerName}</span>
                   <span className="shrink-0 t-caption text-faint">{relativeDate(l.createdAt)}</span>
                 </div>
-                <div className="truncate text-sm text-muted">{l.address}</div>
+                <div className="truncate text-sm text-muted">
+                  {l.area && <span className="font-semibold text-fg/80">{l.area} · </span>}{l.address}
+                </div>
                 <div className="mt-1 flex items-center gap-2">
                   <StatusBadge status={l.status} />
                   {showStaff && <span className="truncate t-caption text-faint">by <span className="font-semibold text-muted">{l.createdBy?.name || 'Unknown'}</span></span>}
@@ -69,6 +71,7 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
             <tr className="t-overline text-faint">
               <th className="px-5 py-3.5 font-bold">Owner</th>
               <th className="hidden px-4 py-3.5 font-bold 2xl:table-cell">Phone</th>
+              <th className="px-4 py-3.5 font-bold">Area</th>
               <th className="px-4 py-3.5 font-bold">Address</th>
               <th className="px-4 py-3.5 font-bold">Status</th>
               {showStaff && <th className="px-4 py-3.5 font-bold">Collected by</th>}
@@ -86,7 +89,8 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
                   </div>
                 </td>
                 <td className="hidden px-4 py-3 text-muted tabular-nums 2xl:table-cell">{l.phone}</td>
-                <td className="max-w-[16rem] truncate px-3 py-3 text-muted">{l.address}</td>
+                <td className="max-w-[9rem] truncate px-3 py-3 font-semibold">{l.area || <span className="font-normal text-faint">—</span>}</td>
+                <td className="max-w-[14rem] truncate px-3 py-3 text-muted">{l.address}</td>
                 <td className="px-3 py-3"><StatusBadge status={l.status} /></td>
                 {showStaff && <td className="px-4 py-3 font-semibold">{l.createdBy?.name || 'Unknown'}</td>}
                 <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDate(l.createdAt)}</td>

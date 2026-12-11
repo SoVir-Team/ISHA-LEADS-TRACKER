@@ -49,16 +49,50 @@ function Stats({ title, data, link }) {
   )
 }
 
+// Admin: where the team's leads come from, busiest areas first. Tap to see that area.
+function TopAreas({ areas }) {
+  const named = areas.filter((a) => a.area)
+  if (named.length < 2) return null
+  const top = named.slice(0, 6)
+  const max = top[0].count
+  return (
+    <section className="mt-7">
+      <div className="mb-3 flex items-end justify-between">
+        <h2 className="t-overline text-faint">Top areas</h2>
+        <Link to="/admin/leads" viewTransition className="text-sm font-semibold text-accent">All areas</Link>
+      </div>
+      <ul className="group-list">
+        {top.map((a) => (
+          <li key={a.area}>
+            <Link to={`/admin/leads?area=${encodeURIComponent(a.area)}`} viewTransition className="flex items-center gap-3 px-4 py-3 active:bg-surface-2">
+              <Icon name="pin" className="h-4 w-4 shrink-0 text-accent" />
+              <span className="w-28 shrink-0 truncate font-semibold sm:w-40">{a.area}</span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                <span className="block h-full rounded-full bg-accent/70" style={{ width: `${Math.max(6, (a.count / max) * 100)}%` }} />
+              </span>
+              <span className="w-8 shrink-0 text-right font-semibold tabular-nums">{a.count}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function Home() {
   const { user } = useAuth()
   const isAdmin = user.role === 'admin'
   const [mine, setMine] = useState(null)
   const [team, setTeam] = useState(null)
+  const [areas, setAreas] = useState([])
   const recent = useLeads('/leads/mine?page=1')
 
   useEffect(() => {
     api('/leads/mine/stats').then(setMine).catch(() => {})
-    if (isAdmin) api('/leads/stats').then(setTeam).catch(() => {})
+    if (isAdmin) {
+      api('/leads/stats').then(setTeam).catch(() => {})
+      api('/leads/areas').then((d) => setAreas(d.areas)).catch(() => {})
+    }
   }, [isAdmin])
 
   const items = recent.data?.items.slice(0, 5)
@@ -89,6 +123,7 @@ export default function Home() {
 
       <Stats title={isAdmin ? 'Your leads' : 'Your numbers'} data={mine} link="/leads/mine" />
       {isAdmin && <Stats title="Whole team" data={team} link="/admin/leads" />}
+      {isAdmin && <TopAreas areas={areas} />}
 
       {isAdmin && (
         <div className="mt-3 grid grid-cols-2 gap-3 lg:hidden">

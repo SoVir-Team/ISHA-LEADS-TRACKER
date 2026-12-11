@@ -3,18 +3,21 @@ import { STATUSES } from '../api'
 import PhotoPicker from './PhotoPicker'
 import SegmentedControl from './SegmentedControl'
 import Icon from './Icon'
+import AreaField from './AreaField'
+import { refreshAreas } from '../lib/areaCache'
 
-const empty = { ownerName: '', phone: '', address: '', status: '', remarks: '', photos: [] }
+const empty = { ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [] }
 const TONES = { Interested: 'text-ok', 'Not Interested': 'text-bad', 'Follow-up': 'text-warn' }
 
 function check(field, form) {
   if (field === 'ownerName' && !form.ownerName.trim()) return 'Enter the owner name'
   if (field === 'phone' && !/^[6-9]\d{9}$/.test(form.phone.replace(/\D/g, '').slice(-10))) return 'Enter a valid 10-digit mobile number'
   if (field === 'address' && !form.address.trim()) return 'Enter the site address'
+  if (field === 'area' && !form.area.trim()) return 'Choose or type the area'
   if (field === 'status' && !form.status) return 'Choose a status'
   return ''
 }
-const FIELDS = ['ownerName', 'phone', 'address', 'status']
+const FIELDS = ['ownerName', 'phone', 'address', 'area', 'status']
 
 function Section({ title, children }) {
   return (
@@ -54,6 +57,7 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit }) {
     setSaving(true)
     try {
       await onSubmit(form)
+      refreshAreas()
     } finally {
       setSaving(false)
     }
@@ -90,6 +94,12 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit }) {
           <textarea id="address" rows={3} className="input resize-none" value={form.address} onChange={set('address')} onBlur={blur('address')}
             placeholder="House / site, street, area, city" {...aria('address')} />
           {err('address')}
+        </div>
+        <div>
+          <label htmlFor="area" className="label">Area</label>
+          <AreaField value={form.area} onChange={(v) => setValue('area', v)} onBlur={blur('area')}
+            invalid={Boolean(errors.area)} describedBy={errors.area ? 'area-err' : undefined} />
+          {err('area')}
         </div>
       </Section>
 

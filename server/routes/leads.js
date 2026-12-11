@@ -3,12 +3,14 @@ import mongoose from 'mongoose';
 import Lead, { LEAD_STATUSES, MAX_PHOTOS } from '../models/Lead.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
+import { areaFilter, canDelete, canRestore, isOwner, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
 
 const router = Router();
 const PAGE_SIZE = 20;
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const isOwner = (lead, user) => String(lead.createdBy?._id || lead.createdBy) === String(user._id);
+// Every normal read skips leads that are in the Bin.
+const live = (filter = {}) => ({ ...filter, deletedAt: null });
 
 // Pick and validate the fields a user is allowed to set.
 function readLeadInput(body = {}) {
@@ -17,29 +19,37 @@ function readLeadInput(body = {}) {
     phone: String(body.phone ?? '').replace(/\D/g, '').slice(-10),
     address: String(body.address ?? '').trim(),
     status: body.status,
+    area: normalizeArea(body.area),
     remarks: String(body.remarks ?? '').trim(),
     photos: Array.isArray(body.photos) ? body.photos.map((p) => ({ url: p?.url, publicId: p?.publicId })) : [],
   };
   if (!data.ownerName) return { error: 'Owner name is required' };
   if (!/^[6-9]\d{9}$/.test(data.phone)) return { error: 'Enter a valid 10-digit mobile number' };
   if (!data.address) return { error: 'Address is required' };
+  if (!data.area) return { error: 'Area is required' };
   if (!LEAD_STATUSES.includes(data.status)) return { error: 'Choose a status' };
   if (data.photos.length > MAX_PHOTOS) return { error: `At most ${MAX_PHOTOS} photos allowed` };
   if (!data.photos.every(isOurPhoto)) return { error: 'Invalid photo' };
   return { data };
 }
 
+// Reuse the spelling of an area that already exists ("udupi" -> "Udupi"), so filters stay clean.
+async function canonicalArea(area) {
+  const match = await Lead.findOne(live(areaFilter(area))).select('area').lean();
+  return match?.area || area;
+}
+
 async function paginate(filter, page) {
   const p = Math.max(1, parseInt(page, 10) || 1);
   const [items, total] = await Promise.all([
-    Lead.find(filter)
+    Lead.find(live(filter))
       .sort({ createdAt: -1 })
       .skip((p - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
-      .select('ownerName phone address status createdAt createdBy photos')
+      .select('ownerName phone address area status createdAt createdBy photos')
       .populate('createdBy', 'name')
       .lean(),
-    Lead.countDocuments(filter),
+    Lead.countDocuments(live(filter)),
   ]);
   return { items, total, page: p, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
@@ -48,13 +58,14 @@ function searchFilter(search) {
   const text = String(search || '').trim().slice(0, 100);
   if (!text) return {};
   const rx = new RegExp(escapeRegex(text), 'i');
-  return { $or: [{ ownerName: rx }, { phone: rx }, { address: rx }] };
+  return { $or: [{ ownerName: rx }, { phone: rx }, { address: rx }, { area: rx }] };
 }
 
 const statusFilter = (status) => (LEAD_STATUSES.includes(status) ? { status } : {});
 
 // Counts for the Home dashboard: total, last 7 days, and per status.
-async function stats(match) {
+async function stats(filter) {
+  const match = live(filter);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const [total, week, groups] = await Promise.all([
     Lead.countDocuments(match),
@@ -68,7 +79,7 @@ async function stats(match) {
 
 // My Leads: only the current user's leads, optionally searched / filtered by status.
 router.get('/mine', async (req, res) => {
-  const filter = { createdBy: req.user._id, ...searchFilter(req.query.search), ...statusFilter(req.query.status) };
+  const filter = { createdBy: req.user._id, ...searchFilter(req.query.search), ...statusFilter(req.query.status), ...areaFilter(req.query.area) };
   res.json(await paginate(filter, req.query.page));
 });
 
@@ -77,9 +88,42 @@ router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: 
 // Admin: the whole team's numbers.
 router.get('/stats', requireRole('admin'), async (req, res) => res.json(await stats({})));
 
+// Areas with how many leads each: your own for staff, everyone's for the admin.
+// Feeds the Area suggestions in the form and the Area filter.
+router.get('/areas', async (req, res) => {
+  const match = live(req.user.role === 'admin' ? {} : { createdBy: req.user._id });
+  const rows = await Lead.aggregate([
+    { $match: match },
+    { $group: { _id: { $ifNull: ['$area', ''] }, count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+  ]);
+  res.json({ areas: rows.map((r) => ({ area: r._id, count: r.count })) });
+});
+
+// Permanently remove leads that have been in the Bin longer than 30 days, with their photos.
+async function purgeExpired() {
+  const expired = await Lead.find({ deletedAt: { $ne: null, $lt: purgeCutoff() } }).select('photos').lean();
+  if (!expired.length) return;
+  await Lead.deleteMany({ _id: { $in: expired.map((l) => l._id) } });
+  await deletePhotos(expired.flatMap((l) => l.photos.map((p) => p.publicId)));
+}
+
+// Bin (admin): deleted leads, newest first.
+router.get('/bin', requireRole('admin'), async (req, res) => {
+  await purgeExpired();
+  const items = await Lead.find({ deletedAt: { $ne: null } })
+    .sort({ deletedAt: -1 })
+    .limit(200)
+    .select('ownerName phone address area status createdAt createdBy deletedAt deletedBy photos')
+    .populate('createdBy', 'name')
+    .populate('deletedBy', 'name')
+    .lean();
+  res.json({ items });
+});
+
 // All Leads (admin): search + filter by staff, status and date range.
 router.get('/', requireRole('admin'), async (req, res) => {
-  const { search, staff, status, from, to, page } = req.query;
+  const { search, staff, status, area, from, to, page } = req.query;
   const filter = {};
   if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
   if (status && LEAD_STATUSES.includes(status)) filter.status = status;
@@ -88,7 +132,7 @@ router.get('/', requireRole('admin'), async (req, res) => {
     if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
     if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
   }
-  Object.assign(filter, searchFilter(search));
+  Object.assign(filter, areaFilter(area), searchFilter(search));
   res.json(await paginate(filter, page));
 });
 
@@ -97,12 +141,16 @@ router.get('/:id', async (req, res) => {
   const lead = await Lead.findById(req.params.id).populate('createdBy', 'name email').lean();
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
   if (req.user.role !== 'admin' && !isOwner(lead, req.user)) return res.status(403).json({ message: 'Not allowed' });
-  res.json({ lead, canEdit: isOwner(lead, req.user), canDelete: req.user.role === 'admin' && isOwner(lead, req.user) });
+  // Only the admin can open a lead that is in the Bin (read-only).
+  if (lead.deletedAt && req.user.role !== 'admin') return res.status(404).json({ message: 'Lead not found' });
+  const deleted = Boolean(lead.deletedAt);
+  res.json({ lead, canEdit: !deleted && isOwner(lead, req.user), canDelete: !deleted && canDelete(lead, req.user) });
 });
 
 router.post('/', async (req, res) => {
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
+  data.area = await canonicalArea(data.area);
   const lead = await Lead.create({ ...data, createdBy: req.user._id });
   res.status(201).json({ lead });
 });
@@ -110,12 +158,13 @@ router.post('/', async (req, res) => {
 // Edit: only the person who created the lead.
 router.put('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Lead not found' });
-  const lead = await Lead.findById(req.params.id);
+  const lead = await Lead.findOne(live({ _id: req.params.id }));
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
   if (!isOwner(lead, req.user)) return res.status(403).json({ message: 'You can only edit your own leads' });
 
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
+  if (data.area.toLowerCase() !== (lead.area || '').toLowerCase()) data.area = await canonicalArea(data.area);
 
   const keep = new Set(data.photos.map((p) => p.publicId));
   const removed = lead.photos.map((p) => p.publicId).filter((id) => !keep.has(id));
@@ -125,12 +174,36 @@ router.put('/:id', async (req, res) => {
   res.json({ lead });
 });
 
-// Delete: admin only, and only their own leads.
-router.delete('/:id', requireRole('admin'), async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Lead not found' });
-  const lead = await Lead.findById(req.params.id);
+const findLead = async (id, filter = {}) => (mongoose.isValidObjectId(id) ? Lead.findOne({ _id: id, ...filter }) : null);
+
+// Delete = move to the Bin. Staff: their own leads. Admin: any lead.
+// Photos are kept so a restore brings them back.
+router.delete('/:id', async (req, res) => {
+  const lead = await findLead(req.params.id, { deletedAt: null });
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
-  if (!isOwner(lead, req.user)) return res.status(403).json({ message: 'You can only delete your own leads' });
+  if (!canDelete(lead, req.user)) return res.status(403).json({ message: 'You can only delete your own leads' });
+  lead.deletedAt = new Date();
+  lead.deletedBy = req.user._id;
+  await lead.save();
+  purgeExpired().catch((err) => console.error('Bin cleanup failed:', err.message));
+  res.json({ ok: true, undoUntil: new Date(lead.deletedAt.getTime() + UNDO_MS) });
+});
+
+// Restore from the Bin: the admin anytime; whoever deleted it, within 10 minutes (Undo).
+router.post('/:id/restore', async (req, res) => {
+  const lead = await findLead(req.params.id, { deletedAt: { $ne: null } });
+  if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
+  if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
+  lead.deletedAt = null;
+  lead.deletedBy = null;
+  await lead.save();
+  res.json({ ok: true });
+});
+
+// Delete forever (admin, from the Bin): removes the lead and its photos.
+router.delete('/:id/permanent', requireRole('admin'), async (req, res) => {
+  const lead = await findLead(req.params.id, { deletedAt: { $ne: null } });
+  if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
   await lead.deleteOne();
   await deletePhotos(lead.photos.map((p) => p.publicId));
   res.json({ ok: true });

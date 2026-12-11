@@ -20,7 +20,11 @@ const leadSchema = new mongoose.Schema(
       default: [],
       validate: [(v) => v.length <= MAX_PHOTOS, `At most ${MAX_PHOTOS} photos allowed`],
     },
+    area: { type: String, trim: true, maxlength: 60, default: '' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Soft delete: a deleted lead sits in the Bin for 30 days and can be restored.
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true }
 );
@@ -28,5 +32,7 @@ const leadSchema = new mongoose.Schema(
 leadSchema.index({ createdBy: 1, createdAt: -1 });
 leadSchema.index({ createdAt: -1 });
 leadSchema.index({ status: 1 });
+leadSchema.index({ area: 1, createdAt: -1 });
+leadSchema.index({ deletedAt: 1 });
 
 export default mongoose.models.Lead || mongoose.model('Lead', leadSchema);

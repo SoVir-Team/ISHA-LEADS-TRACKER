@@ -13,7 +13,9 @@
     "build": "npm --prefix client install && npm --prefix client run build",
     "seed": "node --env-file-if-exists=.env server/scripts/seedAdmin.js",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "backup": "node --env-file-if-exists=.env server/scripts/backup.js"
+    "backup": "node --env-file-if-exists=.env server/scripts/backup.js",
+    "test": "node --test server/",
+    "backfill-areas": "node --env-file-if-exists=.env server/scripts/backfillAreas.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

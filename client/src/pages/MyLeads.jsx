@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { api, haptic, STATUSES } from '../api'
-import { useAuth } from '../context/AuthContext'
+import { api, STATUSES } from '../api'
+import { deleteLead } from '../lib/deleteLead'
+import { namedFirst } from '../lib/areaCache'
 import useLeads from '../hooks/useLeads'
 import LeadTable from '../components/LeadTable'
 import Pagination from '../components/Pagination'
@@ -14,17 +15,17 @@ import { LeadListSkeleton } from '../components/Skeleton'
 import Icon from '../components/Icon'
 
 export default function MyLeads() {
-  const { user } = useAuth()
-  const isAdmin = user.role === 'admin'
   const [params, setParams] = useSearchParams()
   const page = Number(params.get('page')) || 1
   const search = params.get('search') || ''
   const status = params.get('status') || ''
+  const area = params.get('area') || ''
   const [searchText, setSearchText] = useState(search)
 
   const query = new URLSearchParams({ page: String(page) })
   if (search) query.set('search', search)
   if (status) query.set('status', status)
+  if (area) query.set('area', area)
   const { data, error, loading, reload } = useLeads(`/leads/mine?${query}`)
 
   const update = (changes) => {
@@ -51,9 +52,7 @@ export default function MyLeads() {
   async function confirmDelete() {
     setDeleting(true)
     try {
-      await api(`/leads/${toDelete._id}`, { method: 'DELETE' })
-      haptic(20)
-      toast.success('Lead deleted')
+      await deleteLead(toDelete, { onRestored: reload })
       setToDelete(null)
       if (data.items.length === 1 && page > 1) update({ page: String(page - 1) })
       else reload()
@@ -64,7 +63,14 @@ export default function MyLeads() {
     }
   }
 
-  const filtered = Boolean(search || status)
+  // Area chips only when this person has leads in more than one area.
+  const [areas, setAreas] = useState([])
+  useEffect(() => {
+    api('/leads/areas').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
+  }, [data?.total])
+  const showAreas = areas.length > 1
+
+  const filtered = Boolean(search || status || area)
 
   return (
     <div>
@@ -87,12 +93,25 @@ export default function MyLeads() {
             <button key={s} className="chip" aria-pressed={status === s} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
           ))}
         </div>
+        {showAreas && (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Filter by area">
+            <span className="flex shrink-0 items-center gap-1 pr-1 t-caption font-semibold text-faint"><Icon name="pin" className="h-3.5 w-3.5" /> Area</span>
+            {areas.map((a) => {
+              const key = a.area || '__none'
+              return (
+                <button key={key} className="chip shrink-0" aria-pressed={area === key} onClick={() => update({ area: area === key ? '' : key })}>
+                  {a.area || 'No area'} <span className="text-faint">{a.count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {error && <p className="card p-6 text-center font-semibold text-bad">{error}</p>}
       {loading && !data && <LeadListSkeleton />}
       {data && data.items.length === 0 && filtered && (
-        <EmptyState title="No matching leads" text="Try a different name, number or status." />
+        <EmptyState title="No matching leads" text="Try a different name, number, status or area." />
       )}
       {data && data.items.length === 0 && !filtered && (
         <EmptyState icon="sparkle" title="No leads yet" text="Record your first site visit and it will appear here.">
@@ -101,7 +120,7 @@ export default function MyLeads() {
       )}
       {data && data.items.length > 0 && (
         <div className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
-          <LeadTable leads={data.items} onDelete={isAdmin ? setToDelete : undefined} />
+          <LeadTable leads={data.items} onDelete={setToDelete} />
           <Pagination page={data.page} pages={data.pages} total={data.total} onChange={(p) => update({ page: String(p) })} />
         </div>
       )}
@@ -109,7 +128,7 @@ export default function MyLeads() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete this lead?"
-        message={toDelete ? `The lead for ${toDelete.ownerName} and its photos will be permanently deleted.` : ''}
+        message={toDelete ? `The lead for ${toDelete.ownerName} moves to the Bin. The admin can restore it for 30 days.` : ''}
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, STATUSES } from '../api'
 import useLeads from '../hooks/useLeads'
 import LeadTable from '../components/LeadTable'
@@ -10,8 +10,11 @@ import EmptyState from '../components/EmptyState'
 import Sheet from '../components/Sheet'
 import { LeadListSkeleton } from '../components/Skeleton'
 import Icon from '../components/Icon'
+import { namedFirst } from '../lib/areaCache'
 
-const FILTER_KEYS = ['search', 'staff', 'status', 'from', 'to']
+const FILTER_KEYS = ['search', 'staff', 'status', 'area', 'from', 'to']
+const NO_AREA = '__none'
+const areaLabel = (a) => (a === NO_AREA || !a ? 'No area' : a)
 const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 
 export default function AllLeads() {
@@ -21,8 +24,12 @@ export default function AllLeads() {
   const [searchText, setSearchText] = useState(params.get('search') || '')
   const [sheet, setSheet] = useState(false)
 
+  const [areas, setAreas] = useState([])
+  const [areaSearch, setAreaSearch] = useState('')
+
   useEffect(() => {
     api('/users').then((d) => setStaffList(d.users)).catch(() => {})
+    api('/leads/areas').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
   }, [])
 
   const update = (changes) => {
@@ -46,14 +53,36 @@ export default function AllLeads() {
   for (const k of [...FILTER_KEYS, 'page']) if (params.get(k)) query.set(k, params.get(k))
   const { data, error, loading } = useLeads(`/leads?${query}`)
 
-  const staff = params.get('staff'), status = params.get('status'), from = params.get('from'), to = params.get('to')
+  const staff = params.get('staff'), status = params.get('status'), area = params.get('area'), from = params.get('from'), to = params.get('to')
   const staffName = staffList.find((s) => s.id === staff)?.name
   const hasFilters = FILTER_KEYS.some((k) => params.get(k))
-  const extraCount = [staff, status, from || to].filter(Boolean).length
+  const extraCount = [staff, status, area, from || to].filter(Boolean).length
   const clear = () => { setSearchText(''); setParams({}, { replace: true }) }
+
+  const areaKey = (a) => a.area || NO_AREA
+  const shownAreas = areaSearch.trim()
+    ? areas.filter((a) => areaLabel(a.area).toLowerCase().includes(areaSearch.trim().toLowerCase()))
+    : areas
+  const areaChip = (a) => (
+    <button key={areaKey(a)} className="chip shrink-0" aria-pressed={area === areaKey(a)}
+      onClick={() => update({ area: area === areaKey(a) ? '' : areaKey(a) })}>
+      {areaLabel(a.area)} <span className="text-faint">{a.count}</span>
+    </button>
+  )
 
   const filterControls = (
     <div className="space-y-5">
+      <div>
+        <span className="label">Area</span>
+        {areas.length > 12 && (
+          <input className="input mb-3" value={areaSearch} onChange={(e) => setAreaSearch(e.target.value)}
+            placeholder="Find an area" aria-label="Find an area" autoComplete="off" />
+        )}
+        <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+          {shownAreas.map(areaChip)}
+          {shownAreas.length === 0 && <span className="t-caption text-faint">{areas.length ? 'No area matches' : 'No areas yet'}</span>}
+        </div>
+      </div>
       <div>
         <span className="label">Collected by</span>
         <select className="input appearance-none" value={staff || ''} onChange={(e) => update({ staff: e.target.value })} aria-label="Filter by staff">
@@ -91,6 +120,11 @@ export default function AllLeads() {
         title="All Leads"
         subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'}${hasFilters ? ' match' : ' from the whole team'}` : ' '}
         back="/"
+        actions={
+          <Link to="/admin/bin" viewTransition className="icon-btn bg-surface-2" aria-label="Bin: deleted leads" title="Bin">
+            <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
+          </Link>
+        }
       />
 
       <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-20 -mx-4 mb-4 space-y-3 bg-bg/85 px-4 pt-1 pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
@@ -102,10 +136,20 @@ export default function AllLeads() {
           </button>
         </div>
 
+        {/* Quick area picker: the busiest areas, one tap to filter */}
+        {areas.length > 1 && !area && (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Filter by area">
+            <span className="flex shrink-0 items-center gap-1 pr-1 t-caption font-semibold text-faint"><Icon name="pin" className="h-3.5 w-3.5" /> Area</span>
+            {areas.slice(0, 10).map(areaChip)}
+            {areas.length > 10 && <button className="chip shrink-0" onClick={() => setSheet(true)}>All {areas.length} areas…</button>}
+          </div>
+        )}
+
         {/* Active filters as removable chips */}
-        {(staff || status || from || to) && (
+        {(staff || status || area || from || to) && (
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             {staff && <button className="chip" aria-pressed="true" onClick={() => update({ staff: '' })}>{staffName || 'Staff'} <Icon name="x" className="h-3.5 w-3.5" strokeWidth={2.6} /></button>}
+            {area && <button className="chip" aria-pressed="true" onClick={() => update({ area: '' })}><Icon name="pin" className="h-3.5 w-3.5" /> {areaLabel(area)} <Icon name="x" className="h-3.5 w-3.5" strokeWidth={2.6} /></button>}
             {status && <button className="chip" aria-pressed="true" onClick={() => update({ status: '' })}>{status} <Icon name="x" className="h-3.5 w-3.5" strokeWidth={2.6} /></button>}
             {(from || to) && <button className="chip" aria-pressed="true" onClick={() => update({ from: '', to: '' })}>{from ? shortDate(from) : '…'} – {to ? shortDate(to) : 'today'} <Icon name="x" className="h-3.5 w-3.5" strokeWidth={2.6} /></button>}
             <button className="chip" onClick={clear}>Clear all</button>

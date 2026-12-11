@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { api, formatDate, haptic, initials, photoUrl } from '../api'
+import { api, formatDate, initials, photoUrl } from '../api'
 import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { Block } from '../components/Skeleton'
 import Icon from '../components/Icon'
+import { deleteLead } from '../lib/deleteLead'
 
 // Swipeable photos with dots (native scroll-snap = smooth momentum on every device).
 function Carousel({ photos, onOpen }) {
@@ -145,10 +146,10 @@ export default function LeadDetail() {
   async function remove() {
     setDeleting(true)
     try {
-      await api(`/leads/${id}`, { method: 'DELETE' })
-      haptic(20)
-      toast.success('Lead deleted')
-      navigate('/leads/mine', { replace: true, viewTransition: true })
+      await deleteLead(state.lead, { onRestored: () => navigate(`/leads/${id}`, { viewTransition: true }) })
+      // Back to where the lead was opened from (My Leads, All Leads, Home…).
+      if (window.history.state?.idx > 0) navigate(-1)
+      else navigate('/leads/mine', { replace: true })
     } catch (err) {
       toast.error(err.message)
       setDeleting(false)
@@ -216,6 +217,7 @@ export default function LeadDetail() {
       <h2 className="mt-7 mb-2.5 px-1 t-overline text-faint">Details</h2>
       <div className="group-list">
         <Row label="Phone" icon="phone"><span className="font-semibold tabular-nums">{lead.phone}</span></Row>
+        <Row label="Area" icon="pin">{lead.area || <span className="text-faint">No area</span>}</Row>
         <Row label="Site address" icon="map">{lead.address}</Row>
         <Row label="Remarks" icon="edit">{lead.remarks || <span className="text-faint">No remarks</span>}</Row>
         {lead.updatedAt && lead.updatedAt !== lead.createdAt && (
@@ -243,7 +245,7 @@ export default function LeadDetail() {
       <ConfirmDialog
         open={confirming}
         title="Delete this lead?"
-        message={`The lead for ${lead.ownerName} and its photos will be permanently deleted.`}
+        message={`The lead for ${lead.ownerName} moves to the Bin. The admin can restore it for 30 days.`}
         busy={deleting}
         onConfirm={remove}
         onCancel={() => setConfirming(false)}

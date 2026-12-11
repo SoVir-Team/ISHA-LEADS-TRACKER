@@ -44,6 +44,7 @@ export default function EditLead() {
             ownerName: lead.ownerName,
             phone: lead.phone,
             address: lead.address,
+            area: lead.area || '',
             status: lead.status,
             remarks: lead.remarks || '',
             photos: lead.photos || [],

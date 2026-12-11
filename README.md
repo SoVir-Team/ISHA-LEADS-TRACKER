@@ -53,7 +53,9 @@ flowchart LR
 | Create a lead (with up to 3 photos) | ✅ | ✅ |
 | See, search and edit **their own** leads | ✅ | ✅ |
 | Change **their own** password | ✅ | ✅ |
-| Delete **their own** leads | ❌ | ✅ |
+| Delete **their own** leads (Undo for 10 minutes) | ✅ | ✅ |
+| Delete **anyone's** lead | ❌ | ✅ |
+| Restore deleted leads from the **Bin** (kept 30 days) | ❌ | ✅ |
 | See **all leads** from everyone, with search and filters | ❌ | ✅ |
 | Add, deactivate or reactivate staff | ❌ | ✅ |
 | Reset a staff member's forgotten password | ❌ | ✅ |
@@ -174,12 +176,25 @@ flowchart LR
     B --> B2["👤 Staff member"]
     B --> B3["🏷️ Status"]
     B --> B4["📅 Date range"]
-    B1 & B2 & B3 & B4 --> C["API asks the database<br/>for only the matching page"]
+    B --> B5["📍 Area"]
+    B1 & B2 & B3 & B4 & B5 --> C["API asks the database<br/>for only the matching page"]
     C --> D["Results with a<br/>Staff Name column"]
 ```
 
 - Filtering happens **in the database**, and only 20 rows are sent at a time, so it stays fast with **thousands of leads**.
 - Filters are kept in the page address, so opening a lead and pressing back keeps your filters.
+- **Area:** every lead has an Area (Udupi, Manipal…). While typing it, the form suggests areas already used, so one place is always spelled one way. All Leads shows the busiest areas as one-tap chips; Home shows the admin's **Top areas**. Leads saved before the Area field existed show under **No area**.
+
+#### 🗑️ Deleting and the Bin
+
+```mermaid
+flowchart LR
+    A["Delete a lead"] --> B["Moves to the Bin<br/>(photos kept)"]
+    B -->|"Undo, within 10 min"| C["Back in the list"]
+    B -->|"Admin: Restore"| C
+    B -->|"Admin: Delete for good"| D["Gone, photos removed"]
+    B -->|"After 30 days"| D
+```
 
 ---
 
@@ -317,6 +332,17 @@ Open **http://localhost:5173**. `USE_MEMORY_DB=1` uses a temporary database (wip
 6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
 
 Every push to `main` redeploys automatically.
+
+7. *(Once, optional)* **Areas for older leads:** `npm run backfill-areas` prints the area it would give each older lead (taken from the end of the address). Nothing changes until you run `npm run backfill-areas -- --apply`.
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
+
+```bash
+npm test                    # server: area rules, delete/undo/Bin (uses a temporary database)
+npm --prefix client test    # app: install-button logic
+```
 </details>
 
 <details>

@@ -88,6 +88,7 @@ export default function Account() {
           <div className="group-list">
             <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/admin/leads" />
             <Item icon="users" label="Team" detail="Add staff, reset passwords, deactivate" to="/admin/staff" />
+            <Item icon="trash" tone="bg-bad-soft text-bad" label="Bin" detail="Restore deleted leads (kept 30 days)" to="/admin/bin" />
           </div>
         </>
       )}
