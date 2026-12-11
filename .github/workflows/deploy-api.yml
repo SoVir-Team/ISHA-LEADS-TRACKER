@@ -70,6 +70,9 @@ jobs:
       ROLLBACK_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Choose release
         run: |
@@ -84,17 +87,28 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf 'Host api\n  HostName %s\n  User isha\n  IdentityFile ~/.ssh/deploy_key\n  StrictHostKeyChecking yes\n  ServerAliveInterval 15\n' "$HOST" > ~/.ssh/config
+          # Repairs copy damage (line endings, spaces, joined lines) and refuses anything that isn't a key.
+          node deploy/clean-ssh-key.mjs ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
+            echo "::error title=SSH_PRIVATE_KEY::The secret is not a readable private key; part of it was lost when copying. Make a new key (README: Release and the API server)."
+            exit 1
+          fi
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' | sed 's/[[:space:]]*$//' > ~/.ssh/known_hosts
+          printf 'Host api\n  HostName %s\n  User isha\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 15\n' "$HOST" > ~/.ssh/config
+
+      - name: Check the server login
+        run: |
+          if ! ssh api true; then
+            echo "::error title=Server login::GitHub could not log in as isha@$HOST. Check that SSH_KNOWN_HOSTS matches the server and that this key's public half is in ~isha/.ssh/authorized_keys."
+            exit 1
+          fi
 
       - name: Build the release
         if: env.ROLLBACK_TAG == ''
         run: |
           npm ci --omit=dev -w backend --ignore-scripts
           mkdir -p backend/node_modules
-          tar czf release.tgz --exclude='*.test.js' \
+          tar czf release.tgz --exclude='*.test.js' --exclude='*.test.mjs' \
             package.json backend/package.json backend/src node_modules backend/node_modules deploy
           ls -lh release.tgz
 

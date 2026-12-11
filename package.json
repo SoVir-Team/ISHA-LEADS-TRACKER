@@ -12,7 +12,7 @@
     "dev:web": "npm run dev -w frontend",
     "build": "npm run build -w frontend",
     "start": "npm start -w backend",
-    "test": "npm test -w backend && npm test -w frontend",
+    "test": "npm test -w backend && npm test -w frontend && node --test \"deploy/*.test.mjs\"",
     "lint": "npm run lint -w frontend",
     "seed": "npm run seed -w backend",
     "backup": "npm run backup -w backend",

@@ -357,6 +357,13 @@ Netlify should only publish `production` (Branch deploys: **None**). If you ever
 4. Netlify → Environment variables: `API_SIGNATURE_TOKEN` = the same value as `NETLIFY_SIGNATURE_SECRET` (a long random string).
 5. Actions → **Deploy API** → Run workflow on `production`, then release as usual.
 
+**Making a new deploy key** (if the deploy says `SSH_PRIVATE_KEY` is not readable, or to replace the key). Made on your PC, so the private key never has to be copied off a terminal screen:
+1. PowerShell: `ssh-keygen -t ed25519 -C github-actions-isha-leads -N '""' -f D:\isha-deploy-key`
+2. `Get-Content D:\isha-deploy-key -Raw | Set-Clipboard`, then paste into GitHub secret `SSH_PRIVATE_KEY` (Update).
+3. `Get-Content D:\isha-deploy-key.pub` and copy that one line. On the VPS as root:
+   `sed -i '/github-actions-isha-leads/d' /home/isha/.ssh/authorized_keys && echo 'no-port-forwarding,no-agent-forwarding,no-X11-forwarding <that line>' >> /home/isha/.ssh/authorized_keys`
+4. Delete `D:\isha-deploy-key` and `D:\isha-deploy-key.pub`.
+
 **Roll back:** Actions → Deploy API → Run workflow with the commit SHA of one of the last 3 releases. For an instant fix, re-publish an earlier deploy in Netlify.
 
 **Removing it from the server:**
@@ -368,7 +375,7 @@ Netlify should only publish `production` (Branch deploys: **None**). If you ever
 <summary><b>Tests</b></summary>
 
 ```bash
-npm test                     # both: backend then frontend
+npm test                     # all: backend, frontend, deploy scripts
 npm test -w backend          # API: area rules, delete/undo/Bin (uses a temporary database)
 npm test -w frontend         # app: install-button logic
 npm run build && npm start -w frontend   # the built site on http://localhost:4173 (needs the API running)
