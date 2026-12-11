@@ -1,6 +1,18 @@
+# Dependencies
 node_modules/
-client/dist/
+
+# Frontend build output
+frontend/.next/
+frontend/out/
+frontend/public/sw.js
+frontend/public/workbox-*.js
+
+# Secrets (fill in .env yourself; .env.example is the template)
 .env
+.env.*
+!.env.example
+
+# Local tooling and data
 .netlify/
-*.log
 backup/
+*.log

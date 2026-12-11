@@ -1,0 +1,35 @@
+{
+  "name": "@isha-leads/backend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Express + MongoDB API for Leads by Isha (runs locally and as a Netlify Function)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/app.js",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../.env src/index.js",
+    "start": "node --env-file-if-exists=../.env src/index.js",
+    "test": "node --test src/",
+    "seed": "node --env-file-if-exists=../.env scripts/seedAdmin.js",
+    "backup": "node --env-file-if-exists=../.env scripts/backup.js",
+    "backfill-areas": "node --env-file-if-exists=../.env scripts/backfillAreas.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.4",
+    "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "downloadDir": "../node_modules/.cache/mongodb-memory-server"
+    }
+  }
+}

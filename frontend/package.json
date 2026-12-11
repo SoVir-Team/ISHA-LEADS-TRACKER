@@ -1,0 +1,30 @@
+{
+  "name": "@isha-leads/frontend",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 5173",
+    "build": "next build && node scripts/build-sw.mjs",
+    "start": "node scripts/serve-out.mjs",
+    "lint": "oxlint",
+    "test": "node --test src/lib/",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "browser-image-compression": "^2.0.2",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hot-toast": "^2.6.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "oxlint": "^1.97.0",
+    "postcss": "^8.5.34",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "workbox-build": "^7.4.1"
+  }
+}

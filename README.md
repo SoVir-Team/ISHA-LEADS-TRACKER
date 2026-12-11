@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="client/public/leads-logo.webp" alt="Leads by Isha" width="260" />
+<img src="frontend/public/leads-logo.png" alt="Leads by Isha" width="260" />
 
 ### The ISHA sales team's site-visit notebook, as a phone app.
 
 [![Live app](https://img.shields.io/badge/Live_app-isha--leads--tracker.netlify.app-003080?style=for-the-badge)](https://isha-leads-tracker.netlify.app)
 
-![React](https://img.shields.io/badge/React-Vite_+_Tailwind-61DAFB?logo=react&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-React_+_Tailwind-000000?logo=nextdotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-Node.js-000000?logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
 ![Cloudinary](https://img.shields.io/badge/Photos-Cloudinary-3448C5?logo=cloudinary&logoColor=white)
@@ -262,12 +262,13 @@ erDiagram
 
 | Layer | Tool | Why it was chosen |
 |---|---|---|
-| App (frontend) | **React + Vite + Tailwind** | Fast, mobile-friendly, easy to turn into a PWA |
+| App (frontend) | **Next.js (React) + Tailwind**, exported as static files | Fast on phones, no server to pay for, every screen pre-built |
+| Design | **Ivory & Champagne**: Fraunces + Inter, Phosphor icons | A calm, premium look that follows the phone's light/dark setting |
 | API (backend) | **Node.js + Express** | Simple, and the team already knows the MERN stack |
 | Database | **MongoDB Atlas** (free M0, Mumbai) | Free, and lead text is tiny (5,000 leads ≈ 5 MB) |
 | Photos | **Cloudinary** (free) | Keeps heavy images out of the database, resizes on the fly |
 | Hosting | **Netlify** (free) | No sleeping server, global CDN, allowed for company use |
-| Installable app | **vite-plugin-pwa** | Adds the app icon, offline support and update prompts |
+| Installable app | **Web app manifest + Workbox service worker** | App icon, opens offline, "new version" prompt |
 
 ---
 
@@ -310,8 +311,7 @@ The installed app opens full-screen with its own launch screen, follows the phon
 Needs **Node.js 20+**.
 
 ```bash
-npm install
-npm --prefix client install
+npm install              # installs frontend/ and backend/ (npm workspaces)
 cp .env.example .env     # set USE_MEMORY_DB=1, JWT_SECRET, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
 npm run dev
 ```
@@ -340,8 +340,10 @@ Every push to `main` redeploys automatically.
 <summary><b>Tests</b></summary>
 
 ```bash
-npm test                    # server: area rules, delete/undo/Bin (uses a temporary database)
-npm --prefix client test    # app: install-button logic
+npm test                     # both: backend then frontend
+npm test -w backend          # API: area rules, delete/undo/Bin (uses a temporary database)
+npm test -w frontend         # app: install-button logic
+npm run build && npm start -w frontend   # the built site on http://localhost:4173 (needs the API running)
 ```
 </details>
 
@@ -349,11 +351,19 @@ npm --prefix client test    # app: install-button logic
 <summary><b>Project folders</b></summary>
 
 ```
-client/          the app people use (React PWA)
-server/          the API: logins, leads, staff, photo permissions
-netlify/         runs the API on Netlify
-netlify.toml     build and hosting settings
-.github/         weekly database backup
+frontend/                 the app people use (Next.js PWA)
+  app/                    routes: one folder per screen, root layout, manifest
+  src/screens/            the screens (Home, My Leads, Lead, Account…)
+  src/components/         shared UI: tab bar, sidebar, sheets, lists, icons
+  src/lib/                API client, routing helpers, install logic (+ tests)
+  public/                 icons and iPhone launch screens
+  scripts/                service worker build, local preview server
+backend/                  the API: logins, leads, staff, photo permissions
+  src/                    Express app, models, routes, rules (+ tests)
+  scripts/                seed admin, weekly backup, area backfill
+  functions/api.js        runs the same API as a Netlify Function
+netlify.toml              build, redirects and headers for Netlify
+.github/                  weekly database backup
 ```
 </details>
 

@@ -17,12 +17,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --omit=dev
-      - run: node server/scripts/backup.js
+      - run: npm ci --omit=dev -w backend
+      - run: npm run backup -w backend
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
       - uses: actions/upload-artifact@v4
         with:
           name: isha-leads-backup-${{ github.run_number }}
-          path: backup/
+          path: backend/backup/
           retention-days: 90

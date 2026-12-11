@@ -1,0 +1,7 @@
+{
+  "enabledPlugins": {
+    "ponytail@voltex-skills": true,
+    "archify@voltex-skills": true,
+    "security-audit-skill@voltex-skills": true
+  }
+}
