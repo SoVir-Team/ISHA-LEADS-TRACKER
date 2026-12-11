@@ -31,20 +31,7 @@ jobs:
           path: node_modules/.cache/mongodb-memory-server
           key: mongodb-binary-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm run lint
-      # TEMPORARY diagnostic: tests hang on CI; publish the tail of their output as an annotation.
-      - name: Test (diagnostic)
-        run: |
-          set +e
-          timeout 300 npm test > test.log 2>&1
-          code=$?
-          cat test.log
-          if [ $code -ne 0 ]; then
-            tail -60 test.log | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > tail.txt
-            echo "::error title=npm test exit $code::$(cat tail.txt)"
-            ps -eo pid,ppid,etime,cmd | grep -E "node|mongod" | grep -v grep | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > ps.txt
-            echo "::error title=processes::$(cat ps.txt)"
-          fi
-          exit $code
+      - run: npm test
       - run: npm run build
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high

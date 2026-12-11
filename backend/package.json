@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../.env src/index.js",
     "start": "node --env-file-if-exists=../.env src/index.js",
-    "test": "node --test src/",
+    "test": "node --test \"src/**/*.test.js\"",
     "seed": "node --env-file-if-exists=../.env scripts/seedAdmin.js",
     "backup": "node --env-file-if-exists=../.env scripts/backup.js",
     "backfill-areas": "node --env-file-if-exists=../.env scripts/backfillAreas.js"

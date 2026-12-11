@@ -8,7 +8,7 @@
     "build": "next build && node scripts/build-sw.mjs && node scripts/write-redirects.mjs",
     "start": "node scripts/serve-out.mjs",
     "lint": "oxlint",
-    "test": "node --test src/lib/ scripts/",
+    "test": "node --test \"src/lib/**/*.test.js\" \"scripts/*.test.mjs\"",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
