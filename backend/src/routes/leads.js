@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
 import { areaFilter, canDelete, canRestore, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
+import { canonicalArea } from '../lib/canonicalArea.js';
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -31,13 +32,19 @@ function readLeadInput(body = {}) {
   if (!LEAD_STATUSES.includes(data.status)) return { error: 'Choose a status' };
   if (data.photos.length > MAX_PHOTOS) return { error: `At most ${MAX_PHOTOS} photos allowed` };
   if (!data.photos.every(isOurPhoto)) return { error: 'Invalid photo' };
+  // Site pin: only changed when sent, so an edit without it keeps the saved one. null clears it.
+  if (body.location !== undefined) {
+    data.location = readLocation(body.location);
+    if (data.location === false) return { error: 'Invalid location' };
+  }
   return { data };
 }
 
-// Reuse the spelling of an area that already exists ("udupi" -> "Udupi"), so filters stay clean.
-async function canonicalArea(area) {
-  const match = await Lead.findOne(live(areaFilter(area))).select('area').lean();
-  return match?.area || area;
+const inRange = (n, limit) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= limit;
+function readLocation(value) {
+  if (value === null) return null;
+  if (!value || typeof value !== 'object' || !inRange(value.lat, 90) || !inRange(value.lng, 180)) return false;
+  return { lat: value.lat, lng: value.lng };
 }
 
 async function paginate(filter, page) {

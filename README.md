@@ -151,12 +151,36 @@ sequenceDiagram
     App-->>S: ✅ "Lead created successfully"
 ```
 
-**Form fields:** owner name · phone (10-digit check) · site address · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
+**Form fields:** owner name · phone (10-digit check) · site address (with a **📍 Use my current location** button) · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
 
 **Why this design?**
 - Photos are **compressed on the phone**, so uploads stay fast even on mobile data.
 - Photos go **straight to Cloudinary**, not through our server, which keeps the server light and free.
 - If saving fails (bad signal), **everything typed stays in the form**. Just tap Submit again.
+
+**📍 Use my current location** (under Site address, on Create and Edit):
+
+```mermaid
+sequenceDiagram
+    actor S as Staff
+    participant App
+    participant API
+    participant G as Geoapify
+    S->>App: Tap "Use my current location"
+    App->>S: Phone asks permission (first time only)
+    App->>App: Read GPS position
+    App->>API: Address for this spot? (lat, lng only)
+    API->>G: Reverse lookup (key stays on the server)
+    G-->>API: Street, area, city, PIN
+    API-->>App: One-line address + area
+    App-->>S: Address filled · Undo
+```
+
+- The address box **stays editable**; staff fix anything the lookup got wrong. **Undo** puts back what was there before.
+- **Area** is filled only when it's empty, using the spelling the team already uses ("udupi" → "Udupi").
+- The GPS point is saved with the lead, so **Map** opens the exact spot. Older leads without one still search by address.
+- If permission is blocked, the signal is weak, or the lookup fails, a clear message appears and staff type the address as before.
+- Each person can do 20 lookups per 10 minutes, so one person or a misbehaving phone can't use up Geoapify's free 3,000 a day.
 
 ---
 
@@ -244,6 +268,8 @@ flowchart TB
 
 ## 🗄️ What's stored
 
+**Privacy:** a lead's site location is the customer's personal data. It is taken only when staff tap the button, only the two numbers go to Geoapify (never names or phones), and it is kept and deleted together with the lead. See `docs/decisions/ADR-002-site-location-geoapify.md`.
+
 ```mermaid
 erDiagram
     USER ||--o{ LEAD : "adds"
@@ -263,6 +289,7 @@ erDiagram
         string remarks
         string area
         list photos "up to 3 Cloudinary links"
+        object location "site GPS point (optional)"
         ref createdBy "staff who added it"
         ref updatedBy "who last edited it"
         date createdAt
@@ -282,6 +309,7 @@ erDiagram
 | API (backend) | **Node.js + Express** | Simple, and the team already knows the MERN stack |
 | Database | **MongoDB Atlas** (free M0, Mumbai) | Free, and lead text is tiny (5,000 leads ≈ 5 MB) |
 | Photos | **Cloudinary** (free) | Keeps heavy images out of the database, resizes on the fly |
+| Address lookup | **Geoapify** (free) | Turns the phone's GPS into a street address; free plan allows business use |
 | Hosting | **Netlify** (free) | No sleeping server, global CDN, allowed for company use |
 | Installable app | **Web app manifest + Workbox service worker** | App icon, opens offline, "new version" prompt |
 
@@ -295,6 +323,7 @@ erDiagram
 | Hostinger VPS | Already paid (shared with other sites) | API: ~200 MB memory |
 | MongoDB Atlas | 512 MB | ~5 MB for 5,000 leads |
 | Cloudinary | 25 credits / month | ~12–15 at 5,000 leads with photos |
+| Geoapify | Free: 3,000 lookups / day | One lookup per tap of 📍 |
 
 **Built-in safety nets:**
 - 🗓️ **Weekly backup** of all leads every Monday (GitHub Actions), since the free database has no backups of its own
@@ -342,7 +371,7 @@ Open **http://localhost:5173**. The API listens on port 5000 (change it with `AP
 2. **Cloudinary:** free account → copy Cloud name, API key, API secret.
 3. **First admin:** put the real values in `.env`, remove `USE_MEMORY_DB`, then run `npm run seed`.
 4. **Netlify:** Import from Git → pick the repo (settings come from `netlify.toml`) → add these environment variables:
-   `MONGODB_URI` · `JWT_SECRET` · `CLOUDINARY_CLOUD_NAME` · `CLOUDINARY_API_KEY` · `CLOUDINARY_API_SECRET`
+   `MONGODB_URI` · `JWT_SECRET` · `CLOUDINARY_CLOUD_NAME` · `CLOUDINARY_API_KEY` · `CLOUDINARY_API_SECRET` · `GEOAPIFY_API_KEY` (optional)
    → Deploy → set **visibility to Public**.
 5. **Backups:** GitHub → Settings → Secrets → Actions → add `MONGODB_URI`.
 6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
@@ -365,7 +394,7 @@ Netlify should only publish `production` (Branch deploys: **None**). If you ever
 2. On the VPS: `sudo bash deploy/bootstrap.sh leads-api.sovirtechnologies.in` (copy the `deploy/` folder there first). It prints the values for step 3.
 3. GitHub → Settings → Environments → **production**:
    - Variable `API_HOST`
-   - Secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NETLIFY_SIGNATURE_SECRET`
+   - Secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NETLIFY_SIGNATURE_SECRET`, `GEOAPIFY_API_KEY` (optional: without it the location button says lookup is not set up)
 4. Netlify → Environment variables: `API_SIGNATURE_TOKEN` = the same value as `NETLIFY_SIGNATURE_SECRET` (a long random string).
 5. Actions → **Deploy API** → Run workflow on `production`, then release as usual.
 

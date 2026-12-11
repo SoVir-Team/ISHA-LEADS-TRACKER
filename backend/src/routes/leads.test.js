@@ -241,3 +241,26 @@ test('a deleted lead cannot be edited', async () => {
   await call('ravi', 'DELETE', `/leads/${l._id}`);
   assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ ownerName: 'Changed' }))).status, 404);
 });
+
+test('a lead can carry its site pin; the detail returns it', async () => {
+  const l = (await call('ravi', 'POST', '/leads', lead({ location: { lat: 13.3409, lng: 74.7421 } }))).body.lead;
+  assert.deepEqual(l.location, { lat: 13.3409, lng: 74.7421 });
+  assert.deepEqual((await call('priya', 'GET', `/leads/${l._id}`)).body.lead.location, { lat: 13.3409, lng: 74.7421 });
+  assert.equal((await call('ravi', 'POST', '/leads', lead())).body.lead.location, null);
+});
+
+test('a bad site pin is refused', async () => {
+  for (const location of [{ lat: 91, lng: 74 }, { lat: 13 }, { lat: '13', lng: '74' }, { lat: 13, lng: -181 }, 'here', [13, 74]]) {
+    const r = await call('ravi', 'POST', '/leads', lead({ location }));
+    assert.equal(r.status, 400, JSON.stringify(location));
+    assert.equal(r.body.message, 'Invalid location');
+  }
+});
+
+test('an edit without a pin keeps it; null clears it', async () => {
+  const l = (await call('ravi', 'POST', '/leads', lead({ location: { lat: 13.3, lng: 74.7 } }))).body.lead;
+  const kept = await call('priya', 'PUT', `/leads/${l._id}`, lead({ remarks: 'called' }));
+  assert.deepEqual(kept.body.lead.location, { lat: 13.3, lng: 74.7 });
+  const cleared = await call('priya', 'PUT', `/leads/${l._id}`, lead({ location: null }));
+  assert.equal(cleared.body.lead.location, null);
+});

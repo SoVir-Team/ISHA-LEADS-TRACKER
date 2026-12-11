@@ -1,13 +1,15 @@
 'use client'
 import { useState } from 'react'
-import { STATUSES } from '@/lib/api'
+import { STATUSES, haptic } from '@/lib/api'
 import PhotoPicker from './PhotoPicker'
 import SegmentedControl from './SegmentedControl'
 import Icon from './Icon'
 import AreaField from './AreaField'
 import { refreshAreas } from '@/lib/areaCache'
+import toast from 'react-hot-toast'
+import UseLocationButton from './UseLocationButton'
 
-const empty = { ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [] }
+const empty = { ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [], location: null }
 const TONES = { Interested: 'text-ok', 'Not Interested': 'text-bad', 'Follow-up': 'text-warn' }
 
 function check(field, form) {
@@ -44,6 +46,33 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
   }
   const set = (field) => (e) => setValue(field, e.target.value)
   const blur = (field) => () => setErrors((e) => ({ ...e, [field]: check(field, form) }))
+
+  // From "Use my current location": fill the address (staff can still edit it), the Area only if
+  // it's empty, and the pin. Undo puts back exactly what was there.
+  function fillFromLocation({ address, area, location, accuracy }) {
+    // Lookup failed: keep the GPS point only if there was no pin yet, so a saved pin isn't silently replaced.
+    if (!address) return setForm((f) => (f.location ? f : { ...f, location }))
+    let before
+    setForm((f) => {
+      before = { address: f.address, area: f.area, location: f.location }
+      return { ...f, location, address, ...(area && !f.area.trim() && { area }) }
+    })
+    // An Area error only shows while Area is empty, so a returned area fills it.
+    setErrors((e) => ({ ...e, address: '', area: area ? '' : e.area }))
+    haptic(10)
+    toast(
+      (t) => (
+        <span className="flex items-center gap-3">
+          <span>{accuracy > 200 ? 'Location is approximate. Please check the address.' : 'Address filled'}</span>
+          <button type="button" className="-my-1 -mr-2 shrink-0 rounded-full bg-fg px-3.5 py-1.5 font-medium text-bg active:scale-95"
+            onClick={() => { toast.dismiss(t.id); setForm((f) => ({ ...f, ...before })) }}>
+            Undo
+          </button>
+        </span>
+      ),
+      { id: 'address-filled', duration: 8000, icon: <Icon name="pin" className="h-5 w-5 text-gold" /> }
+    )
+  }
 
   async function submit(e) {
     e.preventDefault()
@@ -95,6 +124,13 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
           <textarea id="address" rows={3} className="input resize-none" value={form.address} onChange={set('address')} onBlur={blur('address')}
             placeholder="House / site, street, area, city" {...aria('address')} />
           {err('address')}
+          <UseLocationButton onFound={fillFromLocation} />
+          {form.location && (
+            <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted">
+              <Icon name="map" className="h-3.5 w-3.5" /> Site pin saved: Map opens this exact spot.
+              <button type="button" className="font-medium text-fg underline underline-offset-2" onClick={() => setValue('location', null)}>Remove pin</button>
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor="area" className="label">Area</label>

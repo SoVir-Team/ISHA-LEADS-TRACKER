@@ -124,6 +124,7 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           NETLIFY_SIGNATURE_SECRET: ${{ secrets.NETLIFY_SIGNATURE_SECRET }}
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
         run: |
           line() {
             local value="${!1}"
@@ -139,6 +140,8 @@ jobs:
             line CLOUDINARY_API_KEY
             line CLOUDINARY_API_SECRET
             line NETLIFY_SIGNATURE_SECRET
+            # Optional: without it the address lookup answers "not set up" and the rest works.
+            if [ -n "$GEOAPIFY_API_KEY" ]; then line GEOAPIFY_API_KEY; fi
           } | ssh api 'umask 077 && cat > ~/isha-leads/shared/app.env.new && mv ~/isha-leads/shared/app.env.new ~/isha-leads/shared/app.env'
 
       - name: Switch to the new release

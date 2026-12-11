@@ -10,6 +10,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import { Block } from '@/components/Skeleton'
 import Icon from '@/components/Icon'
 import { deleteLead } from '@/lib/deleteLead'
+import { mapsHref } from '@/lib/location'
 
 // Swipeable photos with dots (native scroll-snap = smooth momentum on every device).
 function Carousel({ photos, onOpen }) {
@@ -173,7 +174,7 @@ export default function LeadDetail() {
 
   const { lead, canEdit, canDelete } = state
   const photos = lead.photos || []
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lead.address)}`
+  const maps = mapsHref(lead)
 
   async function share() {
     const text = `${lead.ownerName}\n${lead.phone}\n${lead.address}\nStatus: ${lead.status}${lead.remarks ? `\n${lead.remarks}` : ''}`

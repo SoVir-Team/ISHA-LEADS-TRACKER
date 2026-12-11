@@ -52,6 +52,7 @@ export default function EditLead() {
             status: lead.status,
             remarks: lead.remarks || '',
             photos: lead.photos || [],
+            location: lead.location || null,
           }}
         />
       )}

@@ -8,6 +8,14 @@ const photoSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const locationSchema = new mongoose.Schema(
+  {
+    lat: { type: Number, required: true, min: -90, max: 90 },
+    lng: { type: Number, required: true, min: -180, max: 180 },
+  },
+  { _id: false }
+);
+
 const leadSchema = new mongoose.Schema(
   {
     ownerName: { type: String, required: true, trim: true, maxlength: 100 },
@@ -21,6 +29,8 @@ const leadSchema = new mongoose.Schema(
       validate: [(v) => v.length <= MAX_PHOTOS, `At most ${MAX_PHOTOS} photos allowed`],
     },
     area: { type: String, trim: true, maxlength: 60, default: '' },
+    // Site location: the GPS point where staff stood when they tapped "Use my current location".
+    location: { type: locationSchema, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     // Whoever saved the last edit (anyone on the team can edit any lead).
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
