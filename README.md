@@ -43,6 +43,7 @@ flowchart LR
 | **3. Connect** | Set up **MongoDB Atlas** for lead data and **Cloudinary** for photos, both on free plans. |
 | **4. Go live** | Pushed the code to GitHub. **Netlify** builds and publishes the site automatically on every push. |
 | **5. PWA** | Made it installable with the **"Leads by Isha"** icon, an offline banner, update notifications and automatic login renewal. |
+| **6. Team access** | Every staff member can see and edit every lead. Each save records who made it. Only a lead's creator or an admin can remove its photos. |
 
 ---
 
@@ -51,12 +52,15 @@ flowchart LR
 | | 👷 Staff | 🧑‍💼 Admin |
 |---|:---:|:---:|
 | Create a lead (with up to 3 photos) | ✅ | ✅ |
-| See, search and edit **their own** leads | ✅ | ✅ |
+| See, search and edit **any** lead (not in the Bin) | ✅ | ✅ |
+| Add photos to **any** lead | ✅ | ✅ |
+| Remove photos from **their own** leads | ✅ | ✅ |
+| Remove photos from **anyone's** lead | ❌ | ✅ |
 | Change **their own** password | ✅ | ✅ |
 | Delete **their own** leads (Undo for 10 minutes) | ✅ | ✅ |
 | Delete **anyone's** lead | ❌ | ✅ |
 | Restore deleted leads from the **Bin** (kept 30 days) | ❌ | ✅ |
-| See **all leads** from everyone, with search and filters | ❌ | ✅ |
+| See **all leads** from everyone, with search and filters | ✅ | ✅ |
 | Add, deactivate or reactivate staff | ❌ | ✅ |
 | Reset a staff member's forgotten password | ❌ | ✅ |
 
@@ -147,7 +151,7 @@ sequenceDiagram
     App-->>S: ✅ "Lead created successfully"
 ```
 
-**Form fields:** owner name · phone (10-digit check) · site address · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
+**Form fields:** owner name · phone (10-digit check) · site address · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
 
 **Why this design?**
 - Photos are **compressed on the phone**, so uploads stay fast even on mobile data.
@@ -162,19 +166,21 @@ sequenceDiagram
 flowchart LR
     A["My Leads"] -->|"20 per page,<br/>newest first"| B["📱 Phone: cards<br/>💻 Desktop: table"]
     B -->|"tap a lead"| C["Lead details<br/>all fields + photos"]
-    C --> D["📞 Call / WhatsApp"]
-    C --> E["✏️ Edit<br/>(owner only)"]
-    C --> F["🗑️ Delete<br/>(admin, own leads only)"]
+    C --> D["📞 Call / WhatsApp / Map / Share"]
+    C --> E["✏️ Edit<br/>(anyone, unless in the Bin)"]
+    C --> F["🗑️ Delete<br/>(creator or admin)"]
     F --> G["Photos also removed<br/>from Cloudinary"]
 ```
 
+The details page shows who added the lead and who last edited it. Removing an existing photo is limited to the lead's creator and admins; anyone can add photos.
+
 ---
 
-### 🔎 4. All Leads (admin)
+### 🔎 4. All Leads (everyone)
 
 ```mermaid
 flowchart LR
-    A["Admin opens All Leads"] --> B{"Filters"}
+    A["Anyone opens All Leads"] --> B{"Filters"}
     B --> B1["🔍 Search<br/>name / phone / address"]
     B --> B2["👤 Staff member"]
     B --> B3["🏷️ Status"]
@@ -240,7 +246,8 @@ flowchart TB
 
 ```mermaid
 erDiagram
-    USER ||--o{ LEAD : creates
+    USER ||--o{ LEAD : "adds"
+    USER ||--o{ LEAD : "last edits"
     USER {
         string name
         string email
@@ -254,8 +261,13 @@ erDiagram
         string address
         string status "Interested / Not Interested / Follow-up"
         string remarks
+        string area
         list photos "up to 3 Cloudinary links"
+        ref createdBy "staff who added it"
+        ref updatedBy "who last edited it"
         date createdAt
+        date updatedAt
+        date deletedAt "set while in the Bin"
     }
 ```
 
@@ -286,7 +298,7 @@ erDiagram
 
 **Built-in safety nets:**
 - 🗓️ **Weekly backup** of all leads every Monday (GitHub Actions), since the free database has no backups of its own
-- 🔎 Usage alerts and uptime monitoring recommended (see setup)
+- 🔎 Usage alerts and uptime monitoring are recommended but not set up in this repo yet
 - 🔁 **No lock-in:** the same API also runs as a Netlify Function (used by previews)
 
 ---
@@ -320,7 +332,7 @@ cp .env.example .env     # set USE_MEMORY_DB=1, JWT_SECRET, SEED_ADMIN_EMAIL, SE
 npm run dev
 ```
 
-Open **http://localhost:5173**. `USE_MEMORY_DB=1` uses a temporary database (wiped on restart) and creates the admin automatically. Add `DEMO_LEADS=5000` for sample data. Photo upload needs the Cloudinary keys.
+Open **http://localhost:5173**. The API listens on port 5000 (change it with `API_PORT`). `USE_MEMORY_DB=1` uses a temporary database (wiped on restart) and creates the admin automatically. Add `DEMO_LEADS=5000` for sample data. Photo upload needs the Cloudinary keys.
 </details>
 
 <details>
@@ -376,8 +388,8 @@ Netlify should only publish `production` (Branch deploys: **None**). If you ever
 
 ```bash
 npm test                     # all: backend, frontend, deploy scripts
-npm test -w backend          # API: area rules, delete/undo/Bin (uses a temporary database)
-npm test -w frontend         # app: install-button logic
+npm test -w backend          # API: permissions, area rules, delete/undo/Bin, photo rules (uses a temporary database)
+npm test -w frontend         # app: install logic and redirect rules
 npm run build && npm start -w frontend   # the built site on http://localhost:4173 (needs the API running)
 ```
 </details>
@@ -388,7 +400,7 @@ npm run build && npm start -w frontend   # the built site on http://localhost:41
 ```
 frontend/                 the app people use (Next.js PWA)
   app/                    routes: one folder per screen, root layout, manifest
-  src/screens/            the screens (Home, My Leads, Lead, Account…)
+  src/screens/            the screens (Home, My Leads, All Leads, Lead, Account…)
   src/components/         shared UI: tab bar, sidebar, sheets, lists, icons
   src/lib/                API client, routing helpers, install logic (+ tests)
   public/                 icons and iPhone launch screens
@@ -409,6 +421,12 @@ netlify.toml              build, redirects and headers for Netlify
 ## 🛣️ What's next
 
 - [ ] **Full offline saving:** save leads and photos with no signal and upload automatically later (only if staff need it)
+- [ ] **Duplicate phone check** when a number is already on file
+- [ ] **Clean up abandoned photo uploads** (photos uploaded but never saved with a lead)
+- [ ] **Clear message for deactivated accounts** at login (now shows "Wrong email or password")
+- [ ] **Hide login timing:** an unknown email answers faster, which reveals which emails exist
+- [ ] **Session limit:** logins renew on every app open and never expire on their own
+- [ ] **Back from a colleague's lead** should return to All Leads, not My Leads
 - [ ] **Company address:** move to `leads.ishaliving.co.in` (best done before everyone installs the app)
 
 <div align="center">
