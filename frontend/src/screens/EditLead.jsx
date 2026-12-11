@@ -11,12 +11,13 @@ export default function EditLead() {
   const [params] = useSearchParams()
   const id = params.get('id')
   const navigate = useNavigate()
-  const [lead, setLead] = useState(null)
+  const [data, setData] = useState(null) // the whole /leads/:id response
+  const lead = data?.lead
   const [error, setError] = useState('')
 
   useEffect(() => {
     api(`/leads/${id}`)
-      .then((d) => (d.canEdit ? setLead(d.lead) : setError('You can only edit your own leads')))
+      .then((d) => (d.canEdit ? setData(d) : setError("This lead can't be edited")))
       .catch((e) => setError(e.message))
   }, [id])
 
@@ -42,6 +43,7 @@ export default function EditLead() {
         <LeadForm
           submitLabel="Save changes"
           onSubmit={save}
+          lockedPhotoIds={data.canRemovePhotos ? undefined : (lead.photos || []).map((p) => p.publicId)}
           initial={{
             ownerName: lead.ownerName,
             phone: lead.phone,

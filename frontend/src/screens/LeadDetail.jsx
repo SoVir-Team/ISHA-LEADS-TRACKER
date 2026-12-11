@@ -197,9 +197,12 @@ export default function LeadDetail() {
         <StatusBadge status={lead.status} className="mb-1.5 shrink-0" />
       </PageHeader>
 
-      <p className="-mt-4 mb-6 text-[0.9375rem] text-muted lg:-mt-6">
-        Added {formatDate(lead.createdAt, true)} by <span className="font-medium text-fg">{lead.createdBy?.name || 'Unknown'}</span>
-      </p>
+      <div className="-mt-4 mb-6 text-[0.9375rem] text-muted lg:-mt-6">
+        <p>Added {formatDate(lead.createdAt, true)} by <span className="font-medium text-fg">{lead.createdBy?.name || 'Unknown'}</span></p>
+        {lead.updatedBy && (
+          <p>Last edited {formatDate(lead.updatedAt, true)} by <span className="font-medium text-fg">{lead.updatedBy?.name || 'Unknown'}</span></p>
+        )}
+      </div>
 
       {photos.length > 0 ? (
         <Carousel photos={photos} onOpen={setViewer} />

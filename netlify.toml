@@ -35,6 +35,10 @@
   to = "/leads/mine/"
   status = 200
 [[redirects]]
+  from = "/leads/all"
+  to = "/leads/all/"
+  status = 200
+[[redirects]]
   from = "/leads/:id/edit"
   to = "/lead/edit/?id=:id"
   status = 301

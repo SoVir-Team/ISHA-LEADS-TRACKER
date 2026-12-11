@@ -68,14 +68,14 @@ test('All Leads filters by area, including leads with no area', async () => {
   assert.ok(none.body.items.every((l) => !l.area));
 });
 
-test('areas list: staff see their own counts, admin sees everyone', async () => {
+test('areas list: everyone sees the whole team\'s counts', async () => {
   const mine = await call('ravi', 'GET', '/leads/areas');
   const all = await call('admin', 'GET', '/leads/areas');
   assert.equal(mine.status, 200);
   const mitAll = all.body.areas.find((a) => a.area === 'MIT Campus');
   const mitMine = mine.body.areas.find((a) => a.area === 'MIT Campus');
   assert.equal(mitAll.count, 2);
-  assert.equal(mitMine.count, 1);
+  assert.equal(mitMine.count, 2);
   assert.ok(all.body.areas.some((a) => a.area === '' && a.count >= 1), 'counts leads with no area');
 });
 
@@ -93,7 +93,98 @@ test('staff can delete their own lead, not someone else\'s', async () => {
   assert.equal(d.status, 200);
   assert.ok(d.body.undoUntil);
   const detail = await call('ravi', 'GET', `/leads/${theirs._id}`);
-  assert.equal(detail.status, 403);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.canDelete, false);
+  assert.equal(detail.body.canEdit, true);
+});
+
+test('staff see the whole team\'s list and stats', async () => {
+  await call('priya', 'POST', '/leads', lead({ ownerName: 'Team Visible' }));
+  const list = await call('ravi', 'GET', '/leads?search=Team Visible');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.items.length, 1);
+  assert.equal(list.body.items[0].createdBy.name, 'Priya');
+  const mine = await call('ravi', 'GET', '/leads/stats');
+  const all = await call('admin', 'GET', '/leads/stats');
+  assert.equal(mine.status, 200);
+  assert.equal(mine.body.total, all.body.total);
+});
+
+test('staff can edit a colleague\'s lead and it records who edited it', async () => {
+  const l = (await call('priya', 'POST', '/leads', lead())).body.lead;
+  const put = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'Filled in by Ravi' }));
+  assert.equal(put.status, 200);
+  const r = await call('ravi', 'GET', `/leads/${l._id}`);
+  assert.equal(r.body.lead.remarks, 'Filled in by Ravi');
+  assert.equal(r.body.lead.updatedBy.name, 'Ravi');
+  assert.equal(r.body.lead.createdBy.name, 'Priya');
+});
+
+test('admin can edit any lead', async () => {
+  const l = (await call('ravi', 'POST', '/leads', lead())).body.lead;
+  assert.equal((await call('admin', 'PUT', `/leads/${l._id}`, lead({ ownerName: 'Edited By Boss' }))).status, 200);
+});
+
+test('staff names list has names only', async () => {
+  const r = await call('ravi', 'GET', '/leads/staff');
+  assert.equal(r.status, 200);
+  assert.ok(r.body.staff.some((s) => s.name === 'Priya'));
+  assert.ok(r.body.staff.every((s) => !('email' in s)));
+  assert.ok(r.body.staff.every((s) => typeof s.id === 'string'));
+  const names = r.body.staff.map((s) => s.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+});
+
+// A photo that passes isOurPhoto with whatever CLOUDINARY_CLOUD_NAME the test run has (unset here).
+const photo = (id) => ({ url: `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/isha-leads/${id}.jpg`, publicId: `isha-leads/${id}` });
+
+test('only the creator or admin is told they can remove photos', async () => {
+  const theirs = (await call('priya', 'POST', '/leads', lead())).body.lead;
+  const mine = (await call('ravi', 'POST', '/leads', lead())).body.lead;
+  assert.equal((await call('ravi', 'GET', `/leads/${theirs._id}`)).body.canRemovePhotos, false);
+  assert.equal((await call('ravi', 'GET', `/leads/${mine._id}`)).body.canRemovePhotos, true);
+  assert.equal((await call('admin', 'GET', `/leads/${theirs._id}`)).body.canRemovePhotos, true);
+});
+
+test('staff cannot remove photos from a colleague\'s lead, but can edit it', async () => {
+  const l = await Lead.create({ ...lead(), photos: [photo('p1')], createdBy: priya._id });
+  const strip = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [] }));
+  assert.equal(strip.status, 403);
+  assert.equal((await Lead.findById(l._id)).photos.length, 1);
+  const keep = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [photo('p1')], remarks: 'Kept the photo' }));
+  assert.equal(keep.status, 200);
+  const saved = await Lead.findById(l._id);
+  assert.equal(saved.photos.length, 1);
+  assert.equal(saved.remarks, 'Kept the photo');
+});
+
+test('a kept photo keeps its stored url, and swapping one out counts as removing it', async () => {
+  const l = await Lead.create({ ...lead(), photos: [photo('p3')], createdBy: priya._id });
+  const forged = { ...photo('other'), publicId: 'isha-leads/p3' };
+  assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [forged] }))).status, 200);
+  assert.equal((await Lead.findById(l._id)).photos[0].url, photo('p3').url);
+  const swap = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [photo('p4')] }));
+  assert.equal(swap.status, 403);
+});
+
+test('admin can remove photos from anyone\'s lead', async () => {
+  const l = await Lead.create({ ...lead(), photos: [photo('p2')], createdBy: priya._id });
+  assert.equal((await call('admin', 'PUT', `/leads/${l._id}`, lead({ photos: [] }))).status, 200);
+  assert.equal((await Lead.findById(l._id)).photos.length, 0);
+});
+
+test('deleting and restoring a lead does not change its edit time', async () => {
+  const l = (await call('ravi', 'POST', '/leads', lead())).body.lead;
+  assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'Edited' }))).status, 200);
+  const earlier = new Date(Date.now() - 60000);
+  await Lead.updateOne({ _id: l._id }, { $set: { updatedAt: earlier } }, { timestamps: false });
+  const before = (await call('ravi', 'GET', `/leads/${l._id}`)).body.lead;
+  assert.equal(before.updatedAt, earlier.toISOString());
+  assert.equal((await call('ravi', 'DELETE', `/leads/${l._id}`)).status, 200);
+  assert.equal((await call('ravi', 'POST', `/leads/${l._id}/restore`)).status, 200);
+  const after = (await call('ravi', 'GET', `/leads/${l._id}`)).body.lead;
+  assert.equal(after.updatedAt, earlier.toISOString());
+  assert.equal(after.updatedBy.name, 'Ravi');
 });
 
 test('a deleted lead is hidden from lists, stats, areas and detail', async () => {

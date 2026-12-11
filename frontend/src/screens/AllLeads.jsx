@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from '@/lib/router'
 import { api, STATUSES } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 import useLeads from '@/hooks/useLeads'
 import LeadTable from '@/components/LeadTable'
 import Pagination from '@/components/Pagination'
@@ -19,6 +20,7 @@ const areaLabel = (a) => (a === NO_AREA || !a ? 'No area' : a)
 const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 
 export default function AllLeads() {
+  const { user } = useAuth()
   // Filters live in the URL, so they survive opening a lead and coming back.
   const [params, setParams] = useSearchParams()
   const [staffList, setStaffList] = useState([])
@@ -29,7 +31,7 @@ export default function AllLeads() {
   const [areaSearch, setAreaSearch] = useState('')
 
   useEffect(() => {
-    api('/users').then((d) => setStaffList(d.users)).catch(() => {})
+    api('/leads/staff').then((d) => setStaffList(d.staff)).catch(() => {})
     api('/leads/areas').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
   }, [])
 
@@ -89,7 +91,7 @@ export default function AllLeads() {
         <select className="input appearance-none" value={staff || ''} onChange={(e) => update({ staff: e.target.value })} aria-label="Filter by staff">
           <option value="">Everyone</option>
           {staffList.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}{s.role === 'admin' ? ' (admin)' : ''}{!s.isActive ? ' (inactive)' : ''}</option>
+            <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
       </div>
@@ -121,11 +123,11 @@ export default function AllLeads() {
         title="All Leads"
         subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'}${hasFilters ? ' match' : ' from the whole team'}` : ' '}
         back="/"
-        actions={
+        actions={user.role === 'admin' && (
           <Link to="/admin/bin" className="icon-btn bg-surface ring-1 ring-line" aria-label="Bin: deleted leads" title="Bin">
             <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
           </Link>
-        }
+        )}
       />
 
       <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-20 -mx-4 mb-4 space-y-3 bg-bg/85 px-4 pt-1 pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">

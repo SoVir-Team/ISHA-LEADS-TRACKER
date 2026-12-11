@@ -22,6 +22,8 @@ const leadSchema = new mongoose.Schema(
     },
     area: { type: String, trim: true, maxlength: 60, default: '' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Whoever saved the last edit (anyone on the team can edit any lead).
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Soft delete: a deleted lead sits in the Bin for 30 days and can be restored.
     deletedAt: { type: Date, default: null },
     deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

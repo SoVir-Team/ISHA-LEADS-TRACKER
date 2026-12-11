@@ -63,12 +63,12 @@ function TopAreas({ areas }) {
     <section className="mt-9">
       <div className="mb-3.5 flex items-end justify-between">
         <h2 className="t-overline text-muted">Top areas</h2>
-        <Link to="/admin/leads" className="text-sm font-medium text-gold-strong">All areas</Link>
+        <Link to="/leads/all" className="text-sm font-medium text-gold-strong">All areas</Link>
       </div>
       <ul className="group-list">
         {top.map((a, i) => (
           <li key={a.area}>
-            <Link to={`/admin/leads?area=${encodeURIComponent(a.area)}`} className="row-hover flex items-center gap-4 px-4 py-3.5 active:bg-surface-2 sm:px-5">
+            <Link to={`/leads/all?area=${encodeURIComponent(a.area)}`} className="row-hover flex items-center gap-4 px-4 py-3.5 active:bg-surface-2 sm:px-5">
               <span className="w-5 shrink-0 t-num text-[0.9375rem] text-faint">{i + 1}</span>
               <span className="w-28 shrink-0 truncate font-medium sm:w-44">{a.area}</span>
               <span className="h-px flex-1 bg-line" aria-hidden="true">
@@ -93,8 +93,8 @@ export default function Home() {
 
   useEffect(() => {
     api('/leads/mine/stats').then(setMine).catch(() => {})
+    api('/leads/stats').then(setTeam).catch(() => {})
     if (isAdmin) {
-      api('/leads/stats').then(setTeam).catch(() => {})
       api('/leads/areas').then((d) => setAreas(d.areas)).catch(() => {})
     }
   }, [isAdmin])
@@ -130,15 +130,13 @@ export default function Home() {
       </Link>
 
       <Stats title={isAdmin ? 'Your leads' : 'Your numbers'} data={mine} link="/leads/mine" />
-      {isAdmin && <Stats title="Whole team" data={team} link="/admin/leads" />}
+      <Stats title="Whole team" data={team} link="/leads/all" />
       {isAdmin && <TopAreas areas={areas} />}
 
-      {isAdmin && (
-        <div className="mt-3 grid grid-cols-2 gap-3 lg:hidden">
-          <Link to="/admin/leads" className="btn-plain justify-start"><Icon name="stack" className="h-5 w-5 text-gold-strong" /> All leads</Link>
-          <Link to="/admin/staff" className="btn-plain justify-start"><Icon name="users" className="h-5 w-5 text-gold-strong" /> Team</Link>
-        </div>
-      )}
+      <div className={`mt-3 grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-3 lg:hidden`}>
+        <Link to="/leads/all" className="btn-plain justify-start"><Icon name="stack" className="h-5 w-5 text-gold-strong" /> All leads</Link>
+        {isAdmin && <Link to="/admin/staff" className="btn-plain justify-start"><Icon name="users" className="h-5 w-5 text-gold-strong" /> Team</Link>}
+      </div>
 
       <section className="mt-10">
         <div className="mb-4 flex items-end justify-between">

@@ -30,7 +30,7 @@ function Section({ title, children }) {
 }
 
 // Shared by Create Lead and Edit Lead. If saving fails, everything typed stays in the form.
-export default function LeadForm({ initial = empty, submitLabel, onSubmit }) {
+export default function LeadForm({ initial = empty, submitLabel, onSubmit, lockedPhotoIds }) {
   const [form, setForm] = useState({ ...empty, ...initial })
   const [errors, setErrors] = useState({})
   const [uploading, setUploading] = useState(false)
@@ -118,7 +118,7 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit }) {
       </Section>
 
       <Section title="Site photos">
-        <PhotoPicker photos={form.photos} onChange={(update) => setForm((f) => ({ ...f, photos: update(f.photos) }))} onBusyChange={setUploading} />
+        <PhotoPicker photos={form.photos} onChange={(update) => setForm((f) => ({ ...f, photos: update(f.photos) }))} onBusyChange={setUploading} lockedIds={lockedPhotoIds} />
       </Section>
 
       {/* Save bar: pinned to the bottom on phones, inline on desktops */}

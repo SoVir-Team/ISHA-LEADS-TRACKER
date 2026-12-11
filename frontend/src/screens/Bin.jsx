@@ -65,7 +65,7 @@ export default function Bin() {
       <PageHeader
         title="Bin"
         subtitle={items ? `${items.length} deleted lead${items.length === 1 ? '' : 's'} · kept for ${BIN_DAYS} days` : ' '}
-        back="/admin/leads"
+        back="/leads/all"
       />
 
       {error && <p className="card p-6 text-center font-semibold text-bad">{error}</p>}

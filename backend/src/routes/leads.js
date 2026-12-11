@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import Lead, { LEAD_STATUSES, MAX_PHOTOS } from '../models/Lead.js';
+import User from '../models/User.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
-import { areaFilter, canDelete, canRestore, isOwner, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
+import { areaFilter, canDelete, canRestore, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -85,13 +86,13 @@ router.get('/mine', async (req, res) => {
 
 router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: req.user._id })));
 
-// Admin: the whole team's numbers.
-router.get('/stats', requireRole('admin'), async (req, res) => res.json(await stats({})));
+// The whole team's numbers (everyone can see them).
+router.get('/stats', async (req, res) => res.json(await stats({})));
 
-// Areas with how many leads each: your own for staff, everyone's for the admin.
+// Areas with how many leads each, across the whole team.
 // Feeds the Area suggestions in the form and the Area filter.
 router.get('/areas', async (req, res) => {
-  const match = live(req.user.role === 'admin' ? {} : { createdBy: req.user._id });
+  const match = live({});
   const rows = await Lead.aggregate([
     { $match: match },
     { $group: { _id: { $ifNull: ['$area', ''] }, count: { $sum: 1 } } },
@@ -121,8 +122,14 @@ router.get('/bin', requireRole('admin'), async (req, res) => {
   res.json({ items });
 });
 
-// All Leads (admin): search + filter by staff, status and date range.
-router.get('/', requireRole('admin'), async (req, res) => {
+// Team members' names (no emails), for the "Added by" filter.
+router.get('/staff', async (req, res) => {
+  const users = await User.find().sort({ name: 1 }).select('name').lean();
+  res.json({ staff: users.map((u) => ({ id: String(u._id), name: u.name })) });
+});
+
+// All Leads (everyone): search + filter by staff, status and date range.
+router.get('/', async (req, res) => {
   const { search, staff, status, area, from, to, page } = req.query;
   const filter = {};
   if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
@@ -138,13 +145,13 @@ router.get('/', requireRole('admin'), async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Lead not found' });
-  const lead = await Lead.findById(req.params.id).populate('createdBy', 'name email').lean();
+  const lead = await Lead.findById(req.params.id).populate('createdBy', 'name').populate('updatedBy', 'name').lean();
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
-  if (req.user.role !== 'admin' && !isOwner(lead, req.user)) return res.status(403).json({ message: 'Not allowed' });
   // Only the admin can open a lead that is in the Bin (read-only).
   if (lead.deletedAt && req.user.role !== 'admin') return res.status(404).json({ message: 'Lead not found' });
   const deleted = Boolean(lead.deletedAt);
-  res.json({ lead, canEdit: !deleted && isOwner(lead, req.user), canDelete: !deleted && canDelete(lead, req.user) });
+  const owns = !deleted && canDelete(lead, req.user);
+  res.json({ lead, canEdit: !deleted, canDelete: owns, canRemovePhotos: owns });
 });
 
 router.post('/', async (req, res) => {
@@ -155,12 +162,11 @@ router.post('/', async (req, res) => {
   res.status(201).json({ lead });
 });
 
-// Edit: only the person who created the lead.
+// Edit: anyone on the team can edit any lead; we record who saved it last.
 router.put('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Lead not found' });
   const lead = await Lead.findOne(live({ _id: req.params.id }));
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
-  if (!isOwner(lead, req.user)) return res.status(403).json({ message: 'You can only edit your own leads' });
 
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
@@ -168,7 +174,15 @@ router.put('/:id', async (req, res) => {
 
   const keep = new Set(data.photos.map((p) => p.publicId));
   const removed = lead.photos.map((p) => p.publicId).filter((id) => !keep.has(id));
+  // Anyone can add photos; only the creator or an admin can take them away.
+  if (removed.length && !canDelete(lead, req.user)) {
+    return res.status(403).json({ message: 'Only the person who added this lead, or an admin, can remove its photos' });
+  }
+  // A photo we already have keeps its stored url, so a kept id can't point at a different picture.
+  const stored = new Map(lead.photos.map((p) => [p.publicId, p]));
+  data.photos = data.photos.map((p) => stored.get(p.publicId) ?? p);
   Object.assign(lead, data);
+  lead.updatedBy = req.user._id;
   await lead.save();
   await deletePhotos(removed);
   res.json({ lead });
@@ -184,7 +198,7 @@ router.delete('/:id', async (req, res) => {
   if (!canDelete(lead, req.user)) return res.status(403).json({ message: 'You can only delete your own leads' });
   lead.deletedAt = new Date();
   lead.deletedBy = req.user._id;
-  await lead.save();
+  await lead.save({ timestamps: false });
   purgeExpired().catch((err) => console.error('Bin cleanup failed:', err.message));
   res.json({ ok: true, undoUntil: new Date(lead.deletedAt.getTime() + UNDO_MS) });
 });
@@ -196,7 +210,7 @@ router.post('/:id/restore', async (req, res) => {
   if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
   lead.deletedAt = null;
   lead.deletedBy = null;
-  await lead.save();
+  await lead.save({ timestamps: false });
   res.json({ ok: true });
 });
 

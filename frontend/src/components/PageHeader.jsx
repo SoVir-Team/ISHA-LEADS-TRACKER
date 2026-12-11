@@ -12,7 +12,7 @@ export default function PageHeader({ title, subtitle, eyebrow, back, actions, ch
   const navigate = useNavigate()
   const { pathname } = useLocation()
   // Main sections are in the desktop sidebar, so they need no back arrow there.
-  const isSection = ['/', '/leads/mine', '/admin/leads', '/admin/staff', '/account'].includes(pathname)
+  const isSection = ['/', '/leads/mine', '/leads/all', '/admin/staff', '/account'].includes(pathname)
   const sentinel = useRef(null)
   const [compact, setCompact] = useState(false)
 

@@ -8,8 +8,8 @@ import Icon from './Icon'
 export const MAX_PHOTOS = 3
 
 // Up to 3 photos. Each is compressed and uploaded right away, so Save is quick.
-// `photos` is the list of uploaded {url, publicId}.
-export default function PhotoPicker({ photos, onChange, onBusyChange }) {
+// `photos` is the list of uploaded {url, publicId}. Photos whose publicId is in `lockedIds` can't be removed.
+export default function PhotoPicker({ photos, onChange, onBusyChange, lockedIds = [] }) {
   const cameraRef = useRef(null)
   const galleryRef = useRef(null)
   const [pending, setPending] = useState([]) // [{key, preview}]
@@ -54,11 +54,13 @@ export default function PhotoPicker({ photos, onChange, onBusyChange }) {
         {photos.map((p, i) => (
           <div key={p.publicId} className={`${tile} bg-surface-2 ring-1 ring-line animate-rise`}>
             <img src={photoUrl(p.url, 400)} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
-            <button type="button" onClick={() => remove(p.publicId)}
-              className="pressable absolute top-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
-              aria-label={`Remove photo ${i + 1}`}>
-              <Icon name="x" className="h-4 w-4" />
-            </button>
+            {!lockedIds.includes(p.publicId) && (
+              <button type="button" onClick={() => remove(p.publicId)}
+                className="pressable absolute top-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md"
+                aria-label={`Remove photo ${i + 1}`}>
+                <Icon name="x" className="h-4 w-4" />
+              </button>
+            )}
           </div>
         ))}
         {pending.map((p) => (

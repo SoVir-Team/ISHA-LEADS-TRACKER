@@ -35,7 +35,7 @@ createServer((req, res) => {
   }
   // Same old-link redirects as netlify.toml
   const old = url.pathname.match(/^\/leads\/([^/]+)(\/edit)?\/?$/)
-  if (old && old[1] !== 'new' && old[1] !== 'mine') {
+  if (old && !['new', 'mine', 'all'].includes(old[1])) {
     res.writeHead(301, { Location: `/lead/${old[2] ? 'edit/' : ''}?id=${old[1]}` })
     return res.end()
   }

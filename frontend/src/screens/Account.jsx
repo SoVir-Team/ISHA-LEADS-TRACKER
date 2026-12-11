@@ -83,11 +83,15 @@ export default function Account() {
         <Item icon="key" label="Change password" detail="Signs you out on your other devices" onClick={() => setPwSheet(true)} />
       </div>
 
+      <h2 className="mt-9 mb-3 px-1 t-overline text-muted">Leads</h2>
+      <div className="group-list">
+        <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/leads/all" />
+      </div>
+
       {user.role === 'admin' && (
         <>
           <h2 className="mt-9 mb-3 px-1 t-overline text-muted">Admin</h2>
           <div className="group-list">
-            <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/admin/leads" />
             <Item icon="users" label="Team" detail="Add staff, reset passwords, deactivate" to="/admin/staff" />
             <Item icon="trash" label="Bin" detail="Restore deleted leads (kept 30 days)" to="/admin/bin" />
           </div>
