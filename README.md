@@ -74,21 +74,24 @@ flowchart TB
 
     subgraph Netlify["☁️ Netlify (free)"]
         CDN["Website files<br/>served worldwide"]
-        API["API<br/>(Express running as<br/>Netlify Functions)"]
+    end
+
+    subgraph VPS["🖥️ Hostinger VPS"]
+        API["API (Express, 2 copies)<br/>leads-api.sovirtechnologies.in"]
     end
 
     DB[("🗄️ MongoDB Atlas<br/>lead and user data<br/>(Mumbai)")]
     IMG[("🖼️ Cloudinary<br/>lead photos")]
 
     UI -- "loads app" --> CDN
-    UI -- "login, leads, staff" --> API
+    UI -- "login, leads, staff<br/>(via Netlify, signed)" --> API
     API --> DB
     UI -- "uploads photos directly" --> IMG
     API -. "gives upload permission<br/>and deletes old photos" .-> IMG
 ```
 
 **Simply put:**
-- **Netlify** serves the app and runs the **API**, the part that checks logins and permissions.
+- **Netlify** serves the app. Its `/api` requests are passed on to the **API** on our Hostinger server: the part that checks logins and permissions. ([Why](docs/decisions/ADR-001-api-on-vps.md))
 - **MongoDB Atlas** stores the text: leads and user accounts.
 - **Cloudinary** stores the photos. The database keeps only a link to each photo, which keeps it small and fast.
 
@@ -272,18 +275,19 @@ erDiagram
 
 ---
 
-## 💰 Running cost: ₹0
+## 💰 Running cost: ₹0 extra
 
-| Service | Free plan | Our expected use |
+| Service | Plan | Our expected use |
 |---|---|---|
-| Netlify | Monthly credit allowance | Light: photos aren't served from Netlify |
+| Netlify | Free: monthly credit allowance | Light: website files only |
+| Hostinger VPS | Already paid (shared with other sites) | API: ~200 MB memory |
 | MongoDB Atlas | 512 MB | ~5 MB for 5,000 leads |
 | Cloudinary | 25 credits / month | ~12–15 at 5,000 leads with photos |
 
 **Built-in safety nets:**
 - 🗓️ **Weekly backup** of all leads every Monday (GitHub Actions), since the free database has no backups of its own
 - 🔎 Usage alerts and uptime monitoring recommended (see setup)
-- 🔁 **No lock-in:** the same code can move to a VPS without changes
+- 🔁 **No lock-in:** the same API also runs as a Netlify Function (used by previews)
 
 ---
 
@@ -331,9 +335,33 @@ Open **http://localhost:5173**. `USE_MEMORY_DB=1` uses a temporary database (wip
 5. **Backups:** GitHub → Settings → Secrets → Actions → add `MONGODB_URI`.
 6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
 
-Every push to `main` redeploys automatically.
+Previews of `main` use the Netlify Function. In Netlify, give the **Branch deploys** context its own `MONGODB_URI` (a test database) so previews never touch live data.
 
 7. *(Once, optional)* **Areas for older leads:** `npm run backfill-areas` prints the area it would give each older lead (taken from the end of the address). Nothing changes until you run `npm run backfill-areas -- --apply`.
+</details>
+
+<details>
+<summary><b>Release and the API server</b></summary>
+
+**Branches:** work on `main` (preview on Netlify) → merge into `production` to release.
+- Netlify publishes the website from `production`.
+- **GitHub Actions** (`Deploy API`) deploys the API to the VPS when `backend/` or `deploy/` changed: tests → build → upload → restart the two copies one at a time → health check. If the new version fails, it switches back by itself.
+- **CI** runs lint, tests, build and a dependency audit on every push and pull request.
+
+**One-time server setup** (the server also hosts other sites; this only adds its own user, PM2, Nginx site and certificate):
+1. DNS: an A record `leads-api` → the VPS IP.
+2. On the VPS: `sudo bash deploy/bootstrap.sh leads-api.sovirtechnologies.in` (copy the `deploy/` folder there first). It prints the values for step 3.
+3. GitHub → Settings → Environments → **production**:
+   - Variable `API_HOST`
+   - Secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NETLIFY_SIGNATURE_SECRET`
+4. Netlify → Environment variables: `API_SIGNATURE_TOKEN` = the same value as `NETLIFY_SIGNATURE_SECRET` (a long random string).
+5. Actions → **Deploy API** → Run workflow on `production`, then release as usual.
+
+**Roll back:** Actions → Deploy API → Run workflow with the commit SHA of one of the last 3 releases. For an instant fix, re-publish an earlier deploy in Netlify.
+
+**Removing it from the server:**
+- `sudo -u isha pm2 kill`, `sudo pm2 unstartup systemd -u isha`, `sudo deluser --remove-home isha`
+- delete `/etc/nginx/sites-{enabled,available}/isha-leads-api`, then `sudo systemctl reload nginx`
 </details>
 
 <details>
@@ -361,9 +389,11 @@ frontend/                 the app people use (Next.js PWA)
 backend/                  the API: logins, leads, staff, photo permissions
   src/                    Express app, models, routes, rules (+ tests)
   scripts/                seed admin, weekly backup, area backfill
-  functions/api.js        runs the same API as a Netlify Function
+  functions/api.js        the same API as a Netlify Function (previews)
+deploy/                   API server: setup script, PM2, Nginx site, deploy script
+docs/decisions/           why things are the way they are (ADRs)
 netlify.toml              build, redirects and headers for Netlify
-.github/                  weekly database backup
+.github/workflows/        CI, API deploy, weekly database backup
 ```
 </details>
 

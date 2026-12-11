@@ -1,5 +1,21 @@
-// Runs the API as a normal Node server: local development or a future VPS.
+// Runs the API as a normal Node server: local development and the VPS (Docker).
+import mongoose from 'mongoose';
 import app from './app.js';
+import { gracefulStop } from './lib/shutdown.js';
 
 const port = process.env.API_PORT || 5000;
-app.listen(port, () => console.log(`API running on http://localhost:${port}/api`));
+// On the VPS LISTEN_HOST=127.0.0.1: only the web server on the same machine can reach the API.
+const host = process.env.LISTEN_HOST || undefined;
+const server = app.listen(port, host, () => console.log(`API running on http://${host || 'localhost'}:${port}/api`));
+
+// Docker sends SIGTERM before replacing a container: finish what's running, then exit.
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`${signal} received, finishing open requests`);
+    await gracefulStop(server, () => mongoose.disconnect());
+    process.exit(0);
+  });
+}

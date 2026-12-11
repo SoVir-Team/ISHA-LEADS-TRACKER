@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 5173",
-    "build": "next build && node scripts/build-sw.mjs",
+    "build": "next build && node scripts/build-sw.mjs && node scripts/write-redirects.mjs",
     "start": "node scripts/serve-out.mjs",
     "lint": "oxlint",
-    "test": "node --test src/lib/",
+    "test": "node --test src/lib/ scripts/",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

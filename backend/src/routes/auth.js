@@ -10,6 +10,8 @@ const router = Router();
 const MAX_FAILS_PER_EMAIL = 10; // guessing one account's password
 const MAX_FAILS_PER_IP = 30; // trying many accounts from one device/network
 
+// Trustworthy only because, on the VPS, every request must carry a valid Netlify
+// signature (middleware/netlifySignature.js), so these headers were set by Netlify.
 function clientIp(req) {
   return (
     req.headers['x-nf-client-connection-ip'] || // Netlify

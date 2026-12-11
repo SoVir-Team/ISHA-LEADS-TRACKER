@@ -1,0 +1,142 @@
+# Deploys the Express API to the Hostinger VPS when backend changes are pushed to `production`.
+# The website itself is deployed by Netlify from the same branch.
+#
+# Setup (GitHub > Settings > Environments > "production"):
+#   Secrets:   MONGODB_URI, JWT_SECRET, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY,
+#              CLOUDINARY_API_SECRET, NETLIFY_SIGNATURE_SECRET (same value as Netlify's
+#              API_SIGNATURE_TOKEN), SSH_PRIVATE_KEY (printed by deploy/bootstrap.sh), SSH_KNOWN_HOSTS
+#   Variables: API_HOST = the API address given to deploy/bootstrap.sh
+#
+# Roll back: Actions > "Deploy API" > Run workflow on `production`, with the commit SHA of one
+# of the last 3 deployed releases.
+name: Deploy API
+
+on:
+  push:
+    branches: [production]
+    paths:
+      - backend/**
+      - deploy/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-api.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Commit SHA of an earlier release to switch back to (leave empty to deploy the latest commit)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancelled halfway.
+concurrency:
+  group: deploy-api-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/production' && inputs.tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/mongodb-memory-server
+          key: mongodb-binary-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm test -w backend
+      - run: npm audit --omit=dev --audit-level=high
+
+  deploy:
+    needs: test
+    # Runs after the tests pass, or straight away for a rollback (tests skipped).
+    if: >-
+      always() && github.ref == 'refs/heads/production' &&
+      (needs.test.result == 'success' || (inputs.tag != '' && needs.test.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://${{ vars.API_HOST }}/api/health
+    env:
+      HOST: ${{ vars.API_HOST }}
+      ROLLBACK_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Choose release
+        run: |
+          TAG="${ROLLBACK_TAG:-$GITHUB_SHA}"
+          if ! [[ "$TAG" =~ ^[0-9a-f]{7,40}$ ]]; then echo "::error::Not a commit SHA: $TAG"; exit 1; fi
+          if [ -z "$HOST" ]; then echo "::error::Set the API_HOST variable in the production environment"; exit 1; fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host api\n  HostName %s\n  User isha\n  IdentityFile ~/.ssh/deploy_key\n  StrictHostKeyChecking yes\n  ServerAliveInterval 15\n' "$HOST" > ~/.ssh/config
+
+      - name: Build the release
+        if: env.ROLLBACK_TAG == ''
+        run: |
+          npm ci --omit=dev -w backend --ignore-scripts
+          mkdir -p backend/node_modules
+          tar czf release.tgz --exclude='*.test.js' \
+            package.json backend/package.json backend/src node_modules backend/node_modules deploy
+          ls -lh release.tgz
+
+      - name: Upload the release
+        if: env.ROLLBACK_TAG == ''
+        run: ssh api "mkdir -p ~/isha-leads/releases/$TAG && tar xzf - -C ~/isha-leads/releases/$TAG" < release.tgz
+
+      - name: Write server secrets
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          NETLIFY_SIGNATURE_SECRET: ${{ secrets.NETLIFY_SIGNATURE_SECRET }}
+        run: |
+          line() {
+            local value="${!1}"
+            if [ -z "$value" ]; then echo "::error::Secret $1 is missing" >&2; return 1; fi
+            case "$value" in *"'"*|*$'\n'*) echo "::error::Secret $1 must not contain ' or a line break" >&2; return 1;; esac
+            printf "%s='%s'\n" "$1" "$value"
+          }
+          # Streamed straight to the server (readable by the deploy user only); never written here.
+          {
+            line MONGODB_URI
+            line JWT_SECRET
+            line CLOUDINARY_CLOUD_NAME
+            line CLOUDINARY_API_KEY
+            line CLOUDINARY_API_SECRET
+            line NETLIFY_SIGNATURE_SECRET
+          } | ssh api 'umask 077 && cat > ~/isha-leads/shared/app.env.new && mv ~/isha-leads/shared/app.env.new ~/isha-leads/shared/app.env'
+
+      - name: Switch to the new release
+        run: ssh api "bash ~/isha-leads/releases/$TAG/deploy/deploy.sh $TAG"
+
+      - name: Smoke test
+        run: |
+          curl -fsS --retry 5 --retry-delay 2 "https://$HOST/api/health"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST/api/auth/me")
+          if [ "$code" != 401 ]; then echo "::error::Unsigned request got $code, expected 401"; exit 1; fi
+          echo "API is live and refuses unsigned requests."
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -rf ~/.ssh

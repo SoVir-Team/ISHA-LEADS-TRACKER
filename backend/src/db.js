@@ -1,10 +1,16 @@
 import mongoose from 'mongoose';
 
-// Reuse one connection across serverless invocations (Netlify keeps warm instances alive).
+// One shared connection per process (also reused across warm serverless invocations).
 let cached = globalThis.__mongoose;
 if (!cached) cached = globalThis.__mongoose = { conn: null, promise: null };
 
 let memoryServer;
+
+// Connections per API process: 5 suits a serverless function; the VPS sets DB_POOL_SIZE=10.
+export function poolSize(env = process.env) {
+  const n = parseInt(env.DB_POOL_SIZE, 10);
+  return n > 0 ? n : 5;
+}
 
 export async function connectDB() {
   if (cached.conn) return cached.conn;
@@ -18,7 +24,7 @@ export async function connectDB() {
     }
     if (!uri) throw new Error('MONGODB_URI is not set');
     // dbName is set here so the connection string doesn't need to include it.
-    cached.promise = mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
+    cached.promise = mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: poolSize(), serverSelectionTimeoutMS: 8000 });
   }
   try {
     cached.conn = await cached.promise;

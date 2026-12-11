@@ -1,6 +1,7 @@
 import express from 'express';
 import { connectDB } from './db.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
+import { requireNetlifySignature } from './middleware/netlifySignature.js';
 import authRoutes from './routes/auth.js';
 import leadRoutes from './routes/leads.js';
 import userRoutes from './routes/users.js';
@@ -10,6 +11,10 @@ if (!process.env.JWT_SECRET) console.warn('WARNING: JWT_SECRET is not set');
 
 const app = express();
 app.disable('x-powered-by');
+// On the VPS the API sits behind Caddy (one proxy hop).
+app.set('trust proxy', 1);
+// Checked before parsing the body, so unsigned requests cost almost nothing.
+app.use(requireNetlifySignature);
 app.use(express.json({ limit: '100kb' }));
 
 const api = express.Router();

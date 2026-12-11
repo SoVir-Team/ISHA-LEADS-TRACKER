@@ -3,6 +3,8 @@
 ## Working with me
 - Don't commit, push or deploy unless I ask.
 - Branches: work and preview on `main`; `production` is what staff use. Netlify publishes `production` to the live site and `main` as a branch preview (main--isha-leads-tracker.netlify.app). To release, I merge `main` into `production` after checking the preview. Never push to `production` unless I say so.
+- API hosting: live `/api` goes from Netlify (signed proxy) to the Hostinger VPS at `leads-api.sovirtechnologies.in`; previews of `main` use the Netlify Function with a test database. `production` pushes that touch `backend/` or `deploy/` deploy the API via GitHub Actions (`deploy-api.yml`). See `docs/decisions/ADR-001-api-on-vps.md`.
+- The VPS also hosts other sites and other users' PM2 apps. Only ever touch the `isha` user, `~isha/isha-leads`, its PM2 and the `isha-leads-api` Nginx site. Never change shared things (firewall, SSH config, packages, Node, other sites) without my go-ahead.
 - Secrets live only in `.env`, which I fill in myself. Never use the real admin password on the live site; test locally with `USE_MEMORY_DB=1` and made-up accounts.
 
 ## Local testing gotchas
