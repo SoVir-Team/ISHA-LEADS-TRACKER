@@ -335,7 +335,7 @@ Open **http://localhost:5173**. `USE_MEMORY_DB=1` uses a temporary database (wip
 5. **Backups:** GitHub → Settings → Secrets → Actions → add `MONGODB_URI`.
 6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
 
-Previews of `main` use the Netlify Function. In Netlify, give the **Branch deploys** context its own `MONGODB_URI` (a test database) so previews never touch live data.
+Netlify should only publish `production` (Branch deploys: **None**). If you ever turn previews on, give the **Branch deploys** context its own `MONGODB_URI` (a test database) first: previews use the Netlify Function, not the server.
 
 7. *(Once, optional)* **Areas for older leads:** `npm run backfill-areas` prints the area it would give each older lead (taken from the end of the address). Nothing changes until you run `npm run backfill-areas -- --apply`.
 </details>
@@ -343,7 +343,7 @@ Previews of `main` use the Netlify Function. In Netlify, give the **Branch deplo
 <details>
 <summary><b>Release and the API server</b></summary>
 
-**Branches:** work on `main` (preview on Netlify) → merge into `production` to release.
+**Branches:** work on `main` and test on your computer (`npm run dev`); pushes to `main` only run CI. Merge into `production` to release.
 - Netlify publishes the website from `production`.
 - **GitHub Actions** (`Deploy API`) deploys the API to the VPS when `backend/` or `deploy/` changed: tests → build → upload → restart the two copies one at a time → health check. If the new version fails, it switches back by itself.
 - **CI** runs lint, tests, build and a dependency audit on every push and pull request.

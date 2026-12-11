@@ -6,23 +6,24 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# The function is used by branch and preview deploys only.
+# The Express API as a Netlify Function.
 [functions]
   directory = "backend/functions"
   node_bundler = "esbuild"
   external_node_modules = ["mongodb-memory-server"]
 
-# Live site: send /api/* to the Express API on the Hostinger VPS (leads-api.sovirtechnologies.in, see deploy/).
-# `signed` makes Netlify add an x-nf-sign header made with the API_SIGNATURE_TOKEN
-# environment variable; the API refuses requests without it.
-# Branch and preview deploys override this with out/_redirects and keep using the
-# Netlify Function (above) with a test database (frontend/scripts/write-redirects.mjs).
+# MOVING TO THE VPS, phase 1: the live site still uses the Netlify Function while the
+# API is deployed to the Hostinger VPS and checked there.
+# Phase 2 replaces this block with:
+#   to = "https://leads-api.sovirtechnologies.in/api/:splat"
+#   signed = "API_SIGNATURE_TOKEN"
+# (Netlify then adds an x-nf-sign header made with API_SIGNATURE_TOKEN, and the API
+# refuses requests without it.) See docs/decisions/ADR-001-api-on-vps.md.
 [[redirects]]
   from = "/api/*"
-  to = "https://leads-api.sovirtechnologies.in/api/:splat"
+  to = "/.netlify/functions/api/:splat"
   status = 200
   force = true
-  signed = "API_SIGNATURE_TOKEN"
 
 # Old lead links (/leads/<id>) from before the Next.js move keep working.
 # Fixed routes are listed first so they are never treated as an id.
