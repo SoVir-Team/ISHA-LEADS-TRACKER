@@ -2,11 +2,14 @@
 
 const round = (n) => Math.round(n * 1e6) / 1e6 // about 10 cm, plenty for a site
 
+// A browser position as { lat, lng, accuracy }, from getCurrentPosition or Chrome's <geolocation> button.
+export const toPosition = (coords) => ({ lat: round(coords.latitude), lng: round(coords.longitude), accuracy: coords.accuracy })
+
 // Asks the browser for the position. The permission prompt appears only when this runs.
 export function getCurrentPosition(geo = globalThis.navigator?.geolocation) {
   return new Promise((resolve, reject) => {
     geo.getCurrentPosition(
-      ({ coords }) => resolve({ lat: round(coords.latitude), lng: round(coords.longitude), accuracy: coords.accuracy }),
+      ({ coords }) => resolve(toPosition(coords)),
       reject,
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
     )

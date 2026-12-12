@@ -179,7 +179,8 @@ sequenceDiagram
 - The address box **stays editable**; staff fix anything the lookup got wrong. **Undo** puts back what was there before.
 - **Area** is filled only when it's empty, using the spelling the team already uses ("udupi" → "Udupi").
 - The GPS point is saved with the lead, so **Map** opens the exact spot. Older leads without one still search by address.
-- If permission is blocked, the signal is weak, or the lookup fails, a clear message appears and staff type the address as before.
+- If location is **blocked** for the app, the button turns into a short help card: on Chrome 144+ it shows Chrome's own location button, which can ask again; elsewhere it lists the steps to allow it, with **Try again**.
+- If the signal is weak or the lookup fails, a clear message appears and staff type the address as before.
 - Each person can do 20 lookups per 10 minutes, so one person or a misbehaving phone can't use up Geoapify's free 3,000 a day.
 
 ---
