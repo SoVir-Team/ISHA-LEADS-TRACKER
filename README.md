@@ -271,7 +271,7 @@ flowchart TB
 
 Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen), write a note and pick a time. At that time their phone shows a notification titled **Isha · Reminder** and rings twice, 5 seconds apart, with its usual notification sound, even if the app is closed. Each person sees only their own reminders.
 
-- The server checks for due reminders every 30 seconds and sends them by Web Push (free).
+- The server checks for due reminders every 5 seconds and sends them by Web Push (free). Quick times (10 min, 1 hour…) land on the exact minute shown.
 - The phone asks for notification permission when the first reminder is saved. iPhone needs the app added to the Home Screen.
 - Signing out stops notifications on that phone.
 - Sending needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on the server; the Netlify preview builds don't send.

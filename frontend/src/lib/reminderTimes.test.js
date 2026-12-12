@@ -17,6 +17,12 @@ test('quick times count from now', () => {
   assert.equal(presetTime('today4', now), null)
 })
 
+test('quick times land on the exact minute shown, not partway through it', () => {
+  const tapped = new Date(2026, 11, 12, 14, 30, 45, 500)
+  assert.deepEqual(presetTime('10m', tapped), at(14, 40))
+  assert.deepEqual(presetTime('1h', tapped), at(15, 30))
+})
+
 test('the date and time box gets local time', () => {
   assert.equal(toInputValue(at(9, 5)), '2026-12-12T09:05')
 })

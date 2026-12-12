@@ -14,7 +14,7 @@ const { default: User } = await import('../models/User.js');
 const { default: Lead } = await import('../models/Lead.js');
 const { default: Reminder } = await import('../models/Reminder.js');
 const { default: PushSubscription } = await import('../models/PushSubscription.js');
-const { sendDueReminders, MAX_ATTEMPTS } = await import('../lib/reminderScheduler.js');
+const { sendDueReminders, startReminderScheduler, MAX_ATTEMPTS } = await import('../lib/reminderScheduler.js');
 const { signToken } = await import('../middleware/auth.js');
 const { default: mongoose } = await import('mongoose');
 
@@ -195,4 +195,17 @@ test('a password reset or switching an account off removes its phones', async ()
   await call('admin', 'PATCH', `/users/${ravi._id}`, { isActive: false });
   assert.equal(await PushSubscription.countDocuments(), 0);
   await User.updateOne({ _id: ravi._id }, { isActive: true });
+});
+
+test('the sender checks every 5 seconds, so a due reminder goes out within seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let checks = 0;
+  const stop = startReminderScheduler(recorder().send, async () => { checks++; });
+  await new Promise((r) => setTimeout(r, 200)); // the first check, made right away
+  assert.equal(checks, 1);
+  t.mock.timers.tick(4999);
+  assert.equal(checks, 1);
+  t.mock.timers.tick(1);
+  assert.equal(checks, 2);
+  stop();
 });

@@ -62,8 +62,9 @@ export async function sendDueReminders(send, now = new Date()) {
   }
 }
 
-// Checks every 30 seconds. Reminders that came due while the server was down go out on the first run.
-export function startReminderScheduler(send, connect, intervalMs = 30_000) {
+// Checks every 5 seconds, so a reminder goes out within seconds of its time. Each check is one
+// indexed query per API copy. Reminders that came due while the server was down go out on the first run.
+export function startReminderScheduler(send, connect, intervalMs = 5_000) {
   let busy = false;
   const tick = async () => {
     if (busy) return;
