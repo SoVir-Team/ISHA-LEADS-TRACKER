@@ -1,5 +1,5 @@
 # Weekly backup of the database (the free MongoDB Atlas tier has no automatic backups).
-# Needs a repository secret named MONGODB_URI (GitHub > Settings > Secrets and variables > Actions).
+# Uses the MONGODB_URI secret of the "production" environment, the same one Deploy API uses.
 # Download backups from the Actions tab > "Weekly database backup" > a run > Artifacts.
 name: Weekly database backup
 
@@ -11,6 +11,7 @@ on:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    environment: production # MONGODB_URI is a secret of this environment
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
