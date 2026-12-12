@@ -1,4 +1,4 @@
-// The Leads by Isha marks: a serif "L" monogram inside a fine champagne ring, and the wordmark.
+// The Leads by Isha marks: an "L" monogram inside a fine champagne ring, and the wordmark.
 
 export function Monogram({ size = 44, className = '', tone = 'ink' }) {
   const ink = tone === 'ivory' ? '#faf7f0' : 'currentColor'
@@ -8,7 +8,7 @@ export function Monogram({ size = 44, className = '', tone = 'ink' }) {
       <circle cx="24" cy="24" r="20" fill="none" stroke="#c9a96c" strokeOpacity="0.35" strokeWidth="0.75" />
       <text
         x="24" y="31.5" textAnchor="middle" fill={ink}
-        style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 400, fontVariationSettings: '"opsz" 48' }}
+        style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 400 }}
       >
         L
       </text>

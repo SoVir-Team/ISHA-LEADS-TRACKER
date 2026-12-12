@@ -304,7 +304,7 @@ erDiagram
 | Layer | Tool | Why it was chosen |
 |---|---|---|
 | App (frontend) | **Next.js (React) + Tailwind**, exported as static files | Fast on phones, no server to pay for, every screen pre-built |
-| Design | **Ivory & Champagne**: Fraunces + Inter, Phosphor icons | A calm, premium look that follows the phone's light/dark setting |
+| Design | **Ivory & Champagne**: Arial, Phosphor icons | A calm, premium look that follows the phone's light/dark setting |
 | API (backend) | **Node.js + Express** | Simple, and the team already knows the MERN stack |
 | Database | **MongoDB Atlas** (free M0, Mumbai) | Free, and lead text is tiny (5,000 leads ≈ 5 MB) |
 | Photos | **Cloudinary** (free) | Keeps heavy images out of the database, resizes on the fly |

@@ -1,11 +1,6 @@
-import { Fraunces, Inter } from 'next/font/google'
 import AppProviders from '@/components/AppProviders'
 import { splashScreens } from '@/lib/splashScreens'
 import './globals.css'
-
-// Self-hosted at build time: no request to Google from users' phones, works offline, no layout shift.
-const fraunces = Fraunces({ subsets: ['latin'], axes: ['opsz', 'SOFT'], variable: '--font-fraunces', display: 'swap' })
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
 
 export const metadata = {
   title: { default: 'Leads by Isha', template: '%s · Leads by Isha' },
@@ -30,7 +25,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-IN" className={`${fraunces.variable} ${inter.variable}`}>
+    <html lang="en-IN">
       <head>
         {splashScreens.map(([href, media]) => (
           <link key={href} rel="apple-touch-startup-image" href={href} media={media} />

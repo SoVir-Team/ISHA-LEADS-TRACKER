@@ -89,8 +89,8 @@
   --color-navy-deep: #08101d;
   --color-champagne: #d9c39a;
   --color-ivory: #faf7f0;
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --font-display: var(--font-sans);
   --ease-out: var(--ease-out);
 }
 
@@ -107,7 +107,6 @@
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.5;
-    font-feature-settings: "cv11", "ss01";
     min-height: 100vh;
     min-height: 100dvh;
     overscroll-behavior-y: none;
@@ -123,11 +122,11 @@
 }
 
 /* ───────────────────────── Type ─────────────────────────
-   Serif for titles (optical size follows the font size), Inter for reading.
+   Arial everywhere (--font-sans and --font-display).
    Tracking tightens as size grows, loosens on small labels. */
 @utility t-display {
   font-family: var(--font-display); font-size: 2.25rem; line-height: 1.08;
-  letter-spacing: -0.022em; font-weight: 450; font-optical-sizing: auto;
+  letter-spacing: -0.022em; font-weight: 450;
 }
 @utility t-title { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.012em; font-weight: 500; }
 @utility t-headline { font-size: 1rem; line-height: 1.35; letter-spacing: -0.006em; font-weight: 600; }
