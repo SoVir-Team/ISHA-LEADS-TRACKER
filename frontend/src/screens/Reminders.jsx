@@ -19,6 +19,8 @@ const NOTICE = {
   unsupported: "This browser can't show notifications. Your reminders are still listed here.",
 }
 
+const TABS = [['upcoming', 'Upcoming'], ['past', 'Past']]
+
 function PushNotice() {
   const [state, setState] = useState('on')
   useEffect(() => { setState(pushState()) }, [])
@@ -71,6 +73,7 @@ export default function Reminders() {
   const [sheet, setSheet] = useState(null) // { reminder } while open
   const [toDelete, setToDelete] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState('upcoming')
 
   const load = useCallback(() => api('/reminders').then((d) => { setData(d); setError('') }).catch((e) => setError(e.message)), [])
 
@@ -127,17 +130,23 @@ export default function Reminders() {
       {data && !data.upcoming.length && !data.past.length && (
         <EmptyState icon="bell" title="No reminders yet" text="Set one and your phone will tell you when it's time." />
       )}
-      {data?.upcoming.length > 0 && (
-        <section>
-          <h2 className="mb-3 px-1 t-overline text-muted">Upcoming</h2>
-          {list(data.upcoming, false)}
-        </section>
-      )}
-      {data?.past.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 px-1 t-overline text-muted">Past</h2>
-          {list(data.past, true)}
-        </section>
+      {data && (data.upcoming.length > 0 || data.past.length > 0) && (
+        <>
+          {/* Side by side, like the status buttons on a lead */}
+          <div className="mb-4 grid grid-cols-2 gap-2">
+            {TABS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
+                className={`pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl text-sm font-medium ${
+                  tab === key ? 'bg-gold-soft text-fg ring-2 ring-gold' : 'bg-surface-2 text-muted ring-1 ring-line'
+                }`}>
+                {label} <span className="t-num text-faint">{data[key].length}</span>
+              </button>
+            ))}
+          </div>
+          {data[tab].length > 0 ? list(data[tab], tab === 'past') : (
+            <p className="card p-6 text-center text-sm text-muted">{tab === 'past' ? 'No past reminders yet.' : 'Nothing coming up.'}</p>
+          )}
+        </>
       )}
 
       <ReminderSheet open={Boolean(sheet)} reminder={sheet?.reminder} lead={sheet?.reminder?.lead && !sheet.reminder.lead.deletedAt ? sheet.reminder.lead : undefined}

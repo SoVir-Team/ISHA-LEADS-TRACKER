@@ -269,7 +269,7 @@ flowchart TB
 
 ### ⏰ 7. Reminders
 
-Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen), write a note and pick a time. At that time their phone shows a notification titled **Isha · Reminder** with its usual notification sound, even if the app is closed. Each person sees only their own reminders.
+Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen), write a note and pick a time. At that time their phone shows a notification titled **Isha · Reminder** and rings twice, 5 seconds apart, with its usual notification sound, even if the app is closed. Each person sees only their own reminders.
 
 - The server checks for due reminders every 30 seconds and sends them by Web Push (free).
 - The phone asks for notification permission when the first reminder is saved. iPhone needs the app added to the Home Screen.
