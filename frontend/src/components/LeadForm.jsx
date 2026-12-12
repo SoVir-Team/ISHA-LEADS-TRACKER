@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { STATUSES, haptic } from '@/lib/api'
 import PhotoPicker from './PhotoPicker'
 import SegmentedControl from './SegmentedControl'
@@ -37,6 +37,8 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
   const [errors, setErrors] = useState({})
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Its Undo only works on this form, so the message goes when the form does (saved or left).
+  useEffect(() => () => toast.dismiss('address-filled'), [])
 
   const setValue = (field, value) => {
     const next = { ...form, [field]: value }
@@ -106,7 +108,7 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
       <Section title="Owner">
         <div>
           <label htmlFor="ownerName" className="label">Owner name</label>
-          <input id="ownerName" className="input" autoComplete="off" autoCapitalize="words" enterKeyHint="next"
+          <input id="ownerName" maxLength={100} className="input" autoComplete="off" autoCapitalize="words" enterKeyHint="next"
             value={form.ownerName} onChange={set('ownerName')} onBlur={blur('ownerName')} placeholder="e.g. Suresh Kumar" {...aria('ownerName')} />
           {err('ownerName')}
         </div>
@@ -114,14 +116,14 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
           <label htmlFor="phone" className="label">Mobile number</label>
           <div className="relative">
             <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-semibold text-faint">+91</span>
-            <input id="phone" type="tel" inputMode="numeric" maxLength={14} autoComplete="off" enterKeyHint="next" className="input pl-13 tabular-nums"
+            <input id="phone" type="tel" inputMode="numeric" maxLength={20} autoComplete="off" enterKeyHint="next" className="input pl-13 tabular-nums"
               value={form.phone} onChange={set('phone')} onBlur={blur('phone')} placeholder="10-digit number" {...aria('phone')} />
           </div>
           {err('phone')}
         </div>
         <div>
           <label htmlFor="address" className="label">Site address</label>
-          <textarea id="address" rows={3} className="input resize-none" value={form.address} onChange={set('address')} onBlur={blur('address')}
+          <textarea id="address" rows={3} maxLength={500} className="input resize-none" value={form.address} onChange={set('address')} onBlur={blur('address')}
             placeholder="House / site, street, area, city" {...aria('address')} />
           {err('address')}
           <UseLocationButton onFound={fillFromLocation} />
@@ -148,7 +150,7 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
         </div>
         <div>
           <label htmlFor="remarks" className="label">Remarks <span className="font-normal text-faint">(optional)</span></label>
-          <textarea id="remarks" rows={3} className="input resize-none" value={form.remarks} onChange={set('remarks')}
+          <textarea id="remarks" rows={3} maxLength={2000} className="input resize-none" value={form.remarks} onChange={set('remarks')}
             placeholder="Requirements, budget, best time to call…" />
         </div>
       </Section>

@@ -56,7 +56,7 @@ export default function PageHeader({ title, subtitle, eyebrow, back, actions, ch
 
       <header className="mb-7 animate-rise lg:mt-6 lg:mb-9">
         {eyebrow && <div className="t-overline mb-2.5 text-gold-strong">{eyebrow}</div>}
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <h1 className="t-display break-words lg:text-[2.75rem]">{title}</h1>
             {subtitle && <p className="mt-2 text-[0.9375rem] text-muted">{subtitle}</p>}

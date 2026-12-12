@@ -228,7 +228,8 @@ export default function LeadDetail() {
         <Row label="Area" icon="pin">{lead.area || <span className="text-faint">No area</span>}</Row>
         <Row label="Site address" icon="map">{lead.address}</Row>
         <Row label="Remarks" icon="note">{lead.remarks || <span className="text-faint">No remarks</span>}</Row>
-        {lead.updatedAt && lead.updatedAt !== lead.createdAt && (
+        {/* Older edits have no editor saved, so they show here instead of under the name. */}
+        {!lead.updatedBy && lead.updatedAt && lead.updatedAt !== lead.createdAt && (
           <Row label="Last updated" icon="clock">{formatDate(lead.updatedAt, true)}</Row>
         )}
       </div>

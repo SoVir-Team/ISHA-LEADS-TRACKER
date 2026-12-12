@@ -310,3 +310,34 @@ test('a lead in the Bin does not block its number, and is not restored over a ne
   assert.equal(r.body.message, 'A lead with this phone number already exists (added by Priya)');
   assert.ok((await Lead.findById(gone._id)).deletedAt);
 });
+
+test('two saves of the same new number at the same moment: only one gets in', async () => {
+  const phone = String(nextPhone++);
+  const [a, b] = await Promise.all([
+    call('ravi', 'POST', '/leads', lead({ phone })),
+    call('priya', 'POST', '/leads', lead({ phone })),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 409]);
+  assert.equal(await Lead.countDocuments({ phone, deletedAt: null }), 1);
+});
+
+test('too-long text gets a plain message', async () => {
+  const name = await call('ravi', 'POST', '/leads', lead({ ownerName: 'A'.repeat(101) }));
+  assert.equal(name.status, 400);
+  assert.equal(name.body.message, 'Owner name can be at most 100 characters');
+  const address = await call('ravi', 'POST', '/leads', lead({ address: 'A'.repeat(501) }));
+  assert.equal(address.body.message, 'Address can be at most 500 characters');
+  const remarks = await call('ravi', 'POST', '/leads', lead({ remarks: 'A'.repeat(2001) }));
+  assert.equal(remarks.body.message, 'Remarks can be at most 2000 characters');
+});
+
+test('areas?mine=1 lists only my own areas and counts', async () => {
+  await call('priya', 'POST', '/leads', lead({ area: 'Only Priya Town' }));
+  await call('ravi', 'POST', '/leads', lead({ area: 'Ravi Nagar' }));
+  await call('ravi', 'POST', '/leads', lead({ area: 'Ravi Nagar' }));
+  const mine = (await call('ravi', 'GET', '/leads/areas?mine=1')).body.areas;
+  assert.ok(!mine.some((a) => a.area === 'Only Priya Town'));
+  assert.equal(mine.find((a) => a.area === 'Ravi Nagar').count, 2);
+  const team = (await call('ravi', 'GET', '/leads/areas')).body.areas;
+  assert.ok(team.some((a) => a.area === 'Only Priya Town'));
+});

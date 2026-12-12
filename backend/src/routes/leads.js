@@ -14,6 +14,9 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Every normal read skips leads that are in the Bin.
 const live = (filter = {}) => ({ ...filter, deletedAt: null });
 
+// Same limits as the Lead model, checked here so people get a plain message.
+const TEXT_LIMITS = [['ownerName', 'Owner name', 100], ['address', 'Address', 500], ['remarks', 'Remarks', 2000]];
+
 // Pick and validate the fields a user is allowed to set.
 function readLeadInput(body = {}) {
   const data = {
@@ -26,6 +29,9 @@ function readLeadInput(body = {}) {
     photos: Array.isArray(body.photos) ? body.photos.map((p) => ({ url: p?.url, publicId: p?.publicId })) : [],
   };
   if (!data.ownerName) return { error: 'Owner name is required' };
+  for (const [field, label, max] of TEXT_LIMITS) {
+    if (data[field].length > max) return { error: `${label} can be at most ${max} characters` };
+  }
   if (!/^[6-9]\d{9}$/.test(data.phone)) return { error: 'Enter a valid 10-digit mobile number' };
   if (!data.address) return { error: 'Address is required' };
   if (!data.area) return { error: 'Area is required' };
@@ -55,6 +61,20 @@ async function duplicateOf(phone, exceptId) {
     message: `A lead with this phone number already exists (added by ${other.createdBy?.name || 'someone'})`,
     existingId: other._id,
   };
+}
+
+// Saves for the same number run one after another, so two saves at the same moment can't both
+// pass the duplicate check. Works because the API runs as one process (deploy/ecosystem.config.cjs).
+const phoneQueues = new Map();
+async function onePerPhone(phone, fn) {
+  const run = (phoneQueues.get(phone) || Promise.resolve()).then(fn);
+  const tail = run.catch(() => {});
+  phoneQueues.set(phone, tail);
+  try {
+    return await run;
+  } finally {
+    if (phoneQueues.get(phone) === tail) phoneQueues.delete(phone);
+  }
 }
 
 async function paginate(filter, page) {
@@ -106,10 +126,10 @@ router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: 
 // The whole team's numbers (everyone can see them).
 router.get('/stats', async (req, res) => res.json(await stats({})));
 
-// Areas with how many leads each, across the whole team.
-// Feeds the Area suggestions in the form and the Area filter.
+// Areas with how many leads each, across the whole team (or only mine with ?mine=1).
+// Feeds the Area suggestions in the form and the Area filters.
 router.get('/areas', async (req, res) => {
-  const match = live({});
+  const match = live(req.query.mine === '1' ? { createdBy: req.user._id } : {});
   const rows = await Lead.aggregate([
     { $match: match },
     { $group: { _id: { $ifNull: ['$area', ''] }, count: { $sum: 1 } } },
@@ -174,11 +194,13 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
-  const dup = await duplicateOf(data.phone);
-  if (dup) return res.status(409).json(dup);
   data.area = await canonicalArea(data.area);
-  const lead = await Lead.create({ ...data, createdBy: req.user._id });
-  res.status(201).json({ lead });
+  await onePerPhone(data.phone, async () => {
+    const dup = await duplicateOf(data.phone);
+    if (dup) return res.status(409).json(dup);
+    const lead = await Lead.create({ ...data, createdBy: req.user._id });
+    res.status(201).json({ lead });
+  });
 });
 
 // Edit: staff edit their own leads, the admin any lead. We record who saved it last.
@@ -190,10 +212,6 @@ router.put('/:id', async (req, res) => {
 
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
-  if (data.phone !== lead.phone) {
-    const dup = await duplicateOf(data.phone, lead._id);
-    if (dup) return res.status(409).json(dup);
-  }
   if (data.area.toLowerCase() !== (lead.area || '').toLowerCase()) data.area = await canonicalArea(data.area);
 
   const keep = new Set(data.photos.map((p) => p.publicId));
@@ -201,11 +219,16 @@ router.put('/:id', async (req, res) => {
   // A photo we already have keeps its stored url, so a kept id can't point at a different picture.
   const stored = new Map(lead.photos.map((p) => [p.publicId, p]));
   data.photos = data.photos.map((p) => stored.get(p.publicId) ?? p);
-  Object.assign(lead, data);
-  lead.updatedBy = req.user._id;
-  await lead.save();
-  await deletePhotos(removed);
-  res.json({ lead });
+  const changedPhone = data.phone !== lead.phone;
+  await onePerPhone(data.phone, async () => {
+    const dup = changedPhone && (await duplicateOf(data.phone, lead._id));
+    if (dup) return res.status(409).json(dup);
+    Object.assign(lead, data);
+    lead.updatedBy = req.user._id;
+    await lead.save();
+    await deletePhotos(removed);
+    res.json({ lead });
+  });
 });
 
 const findLead = async (id, filter = {}) => (mongoose.isValidObjectId(id) ? Lead.findOne({ _id: id, ...filter }) : null);
@@ -228,12 +251,14 @@ router.post('/:id/restore', async (req, res) => {
   const lead = await findLead(req.params.id, { deletedAt: { $ne: null } });
   if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
   if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
-  const dup = await duplicateOf(lead.phone, lead._id);
-  if (dup) return res.status(409).json(dup);
-  lead.deletedAt = null;
-  lead.deletedBy = null;
-  await lead.save({ timestamps: false });
-  res.json({ ok: true });
+  await onePerPhone(lead.phone, async () => {
+    const dup = await duplicateOf(lead.phone, lead._id);
+    if (dup) return res.status(409).json(dup);
+    lead.deletedAt = null;
+    lead.deletedBy = null;
+    await lead.save({ timestamps: false });
+    res.json({ ok: true });
+  });
 });
 
 // Delete forever (admin, from the Bin): removes the lead and its photos.

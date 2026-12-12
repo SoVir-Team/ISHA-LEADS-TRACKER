@@ -67,7 +67,7 @@ export default function MyLeads() {
   // Area chips only when this person has leads in more than one area.
   const [areas, setAreas] = useState([])
   useEffect(() => {
-    api('/leads/areas').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
+    api('/leads/areas?mine=1').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
   }, [data?.total])
   const showAreas = areas.length > 1
 
