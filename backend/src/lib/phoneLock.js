@@ -4,8 +4,8 @@ const STALE_MS = 10_000; // a save takes well under this; older means the holder
 const WAIT_MS = 100;
 const TRIES = 150;
 
-// Runs fn while holding the lock for this number, so two saves of one number can't both pass the
-// duplicate check.
+// Runs fn while holding the lock for this key (a phone number, or e.g. templates:<user>), so two
+// saves can't both pass the same check: the duplicate-number check, or a count limit.
 export async function withPhoneLock(phone, fn) {
   for (let i = 0; ; i++) {
     try {

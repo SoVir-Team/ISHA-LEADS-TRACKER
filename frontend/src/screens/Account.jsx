@@ -10,6 +10,7 @@ import PageHeader from '@/components/PageHeader'
 import Sheet from '@/components/Sheet'
 import InstallGuide, { startInstall } from '@/components/InstallGuide'
 import Icon from '@/components/Icon'
+import WhatsAppSheet from '@/components/WhatsAppSheet'
 
 const empty = { currentPassword: '', newPassword: '', confirm: '' }
 
@@ -36,6 +37,7 @@ export default function Account() {
   const [saving, setSaving] = useState(false)
   const [pwSheet, setPwSheet] = useState(false)
   const [guide, setGuide] = useState(false)
+  const [messages, setMessages] = useState(false)
   const set = (f) => (e) => setForm((s) => ({ ...s, [f]: e.target.value }))
   const installed = getInstallContext().kind === 'installed'
 
@@ -88,6 +90,7 @@ export default function Account() {
       <h2 className="mt-9 mb-3 px-1 t-overline text-muted">Leads</h2>
       <div className="group-list">
         <Item icon="bell" label="Reminders" detail="Notes your phone will remind you about" to="/reminders" />
+        <Item icon="whatsapp" label="WhatsApp messages" detail="Saved messages you send to clients" onClick={() => setMessages(true)} />
         <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/leads/all" />
       </div>
 
@@ -143,6 +146,7 @@ export default function Account() {
       </Sheet>
 
       <InstallGuide open={guide} onClose={() => setGuide(false)} />
+      <WhatsAppSheet open={messages} onClose={() => setMessages(false)} />
     </div>
   )
 }

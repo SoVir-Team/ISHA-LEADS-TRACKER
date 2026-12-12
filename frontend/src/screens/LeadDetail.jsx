@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import ReminderSheet from '@/components/ReminderSheet'
+import WhatsAppSheet from '@/components/WhatsAppSheet'
 import { Block } from '@/components/Skeleton'
 import Icon from '@/components/Icon'
 import { deleteLead } from '@/lib/deleteLead'
@@ -144,6 +145,7 @@ export default function LeadDetail() {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [reminding, setReminding] = useState(false)
+  const [messaging, setMessaging] = useState(null) // null, or { manage } while the WhatsApp panel is open
 
   useEffect(() => {
     api(`/leads/${id}`).then(setState).catch((e) => setError(e.message))
@@ -219,7 +221,7 @@ export default function LeadDetail() {
 
       <div className="card mt-4 grid grid-cols-4 px-2">
         <Action href={`tel:+91${lead.phone}`} icon="phone" label="Call" primary />
-        <Action href={`https://wa.me/91${lead.phone}`} external icon="whatsapp" label="WhatsApp" />
+        <Action onClick={() => setMessaging({ manage: false })} icon="whatsapp" label="WhatsApp" />
         <Action href={maps} external icon="map" label="Map" />
         <Action onClick={share} icon="share" label="Share" />
       </div>
@@ -228,6 +230,9 @@ export default function LeadDetail() {
         <div className="group-list mt-4">
           <button onClick={() => setReminding(true)} className="row-hover flex w-full items-center gap-4 px-4 py-4 text-left font-medium active:bg-surface-2 sm:px-5">
             <Icon name="bell" className="h-5 w-5 text-gold-strong" /> Remind me <Icon name="chevronRight" className="ml-auto h-4 w-4 text-faint" />
+          </button>
+          <button onClick={() => setMessaging({ manage: true })} className="row-hover flex w-full items-center gap-4 px-4 py-4 text-left font-medium active:bg-surface-2 sm:px-5">
+            <Icon name="whatsapp" className="h-5 w-5 text-gold-strong" /> Saved WhatsApp messages <Icon name="chevronRight" className="ml-auto h-4 w-4 text-faint" />
           </button>
         </div>
       )}
@@ -262,6 +267,7 @@ export default function LeadDetail() {
       {viewer !== null && <Viewer photos={photos} start={viewer} onClose={() => setViewer(null)} />}
 
       <ReminderSheet open={reminding} lead={lead} onClose={() => setReminding(false)} />
+      <WhatsAppSheet open={Boolean(messaging)} manage={messaging?.manage} lead={lead} onClose={() => setMessaging(null)} />
 
       <ConfirmDialog
         open={confirming}

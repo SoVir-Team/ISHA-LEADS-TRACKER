@@ -276,6 +276,15 @@ Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen),
 - Signing out stops notifications on that phone.
 - Sending needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on the server; the Netlify preview builds don't send.
 
+### 💬 8. Saved WhatsApp messages
+
+Tapping **WhatsApp** on a lead shows the staff member's saved messages by title. Picking one opens WhatsApp on the client's number with the text already in the typing box; they check it and tap Send. **Custom message** opens an empty chat, as before.
+
+- Each person saves up to 10 messages (title up to 30 characters, text up to 1,000), from the WhatsApp panel, the lead page or **Account**. Only they see them, on any phone they sign in on.
+- `{name}` in a message becomes the client's name.
+- A message can be linked to a status: for leads with that status it is shown first, marked **Suggested**.
+- The app can't tell whether a message was actually sent, so it records nothing about sending.
+
 ---
 ## 🗄️ What's stored
 
@@ -285,6 +294,7 @@ Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen),
 erDiagram
     USER ||--o{ LEAD : "adds"
     USER ||--o{ LEAD : "last edits"
+    USER ||--o{ TEMPLATE : "saves up to 10"
     USER {
         string name
         string email
@@ -306,6 +316,11 @@ erDiagram
         date createdAt
         date updatedAt
         date deletedAt "set while in the Bin"
+    }
+    TEMPLATE {
+        string title
+        string body "WhatsApp message text"
+        string status "suggested for this status (optional)"
     }
 ```
 
