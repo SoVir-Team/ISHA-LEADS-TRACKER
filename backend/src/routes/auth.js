@@ -15,7 +15,7 @@ const MAX_FAILS_PER_IP = 30; // trying many accounts from one device/network
 // signature (middleware/netlifySignature.js), so these headers were set by Netlify.
 function clientIp(req) {
   return (
-    req.headers['x-nf-client-connection-ip'] || // Netlify
+    req.headers['x-nf-client-connection-ip'] || // Netlify, and the Cloudflare forwarder
     String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
     req.socket?.remoteAddress ||
     'unknown'

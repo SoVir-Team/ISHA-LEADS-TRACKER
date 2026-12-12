@@ -399,8 +399,10 @@ Open **http://localhost:5173**. The API listens on port 5000 (change it with `AP
 4. **Netlify:** Import from Git → pick the repo (settings come from `netlify.toml`) → add these environment variables:
    `MONGODB_URI` · `JWT_SECRET` · `CLOUDINARY_CLOUD_NAME` · `CLOUDINARY_API_KEY` · `CLOUDINARY_API_SECRET` · `GEOAPIFY_API_KEY` (optional)
    → Deploy → set **visibility to Public**.
-5. **Backups:** GitHub → Settings → Secrets → Actions → add `MONGODB_URI`.
+5. **Backups:** nothing to add; the weekly job uses the `MONGODB_URI` secret of the `production` environment.
 6. *(Optional)* **Custom domain:** add `leads.ishaliving.co.in` in Netlify, plus a CNAME record at Hostinger pointing to the Netlify address.
+
+**Second website on Cloudflare Pages:** see [docs/cloudflare-setup.md](docs/cloudflare-setup.md).
 
 Netlify should only publish `production` (Branch deploys: **None**). If you ever turn previews on, give the **Branch deploys** context its own `MONGODB_URI` (a test database) first: previews use the Netlify Function, not the server.
 

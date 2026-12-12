@@ -1,0 +1,80 @@
+# Publishes the website to Cloudflare Pages when frontend changes are pushed to `production`.
+# The API is deployed by deploy-api.yml. Does nothing until CLOUDFLARE_PAGES_PROJECT is set.
+#
+# Setup: docs/cloudflare-setup.md
+#   Repository variable:  CLOUDFLARE_PAGES_PROJECT
+#   Secrets (environment "production"): CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#                                       CLOUDFLARE_PROXY_SECRET
+name: Deploy website
+
+on:
+  push:
+    branches: [production]
+    paths:
+      - frontend/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/production' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        # Wrangler picks up functions/ (the /api forwarder) from the folder it runs in.
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cp cloudflare/_redirects cloudflare/_headers out/
+
+      - name: Create the Pages project (first run only)
+        run: |
+          if ! npx --yes wrangler@4 pages project list | grep -qw "$PROJECT"; then
+            npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=production
+          fi
+
+      - name: Give the forwarder its secret
+        env:
+          PROXY_SECRET: ${{ secrets.CLOUDFLARE_PROXY_SECRET }}
+        run: |
+          if [ -z "$PROXY_SECRET" ]; then echo "::error::Secret CLOUDFLARE_PROXY_SECRET is missing"; exit 1; fi
+          printf '%s' "$PROXY_SECRET" | npx --yes wrangler@4 pages secret put PROXY_SECRET --project-name="$PROJECT"
+
+      - name: Deploy
+        run: npx --yes wrangler@4 pages deploy out --project-name="$PROJECT" --branch=production
+
+      - name: Smoke test
+        run: |
+          SITE="https://$PROJECT.pages.dev"
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$SITE/api/health"; echo
+          curl -fsS -o /dev/null "$SITE/leads/new/"
+          location=$(curl -s -o /dev/null -w '%{redirect_url}' "$SITE/leads/abc123")
+          case "$location" in */lead/?id=abc123) ;; *) echo "::error::Old lead link went to: $location"; exit 1;; esac
+          # Without a login the API says "please sign in". "Not allowed" means it refused the forwarder.
+          if curl -s "$SITE/api/auth/me" | grep -q 'Not allowed'; then
+            echo "::error::The server refuses the forwarder. Run \"Deploy API\" and check CLOUDFLARE_PROXY_SECRET."
+            exit 1
+          fi
+          echo "Website is live at $SITE"

@@ -52,3 +52,20 @@ test('health check stays open for Docker and Caddy', async () => {
   process.env.NETLIFY_SIGNATURE_SECRET = SECRET;
   assert.equal((await get('/api/health')).status, 200);
 });
+
+test('also accepts the Cloudflare forwarder, and Netlify keeps working', async (t) => {
+  process.env.NETLIFY_SIGNATURE_SECRET = SECRET;
+  process.env.CLOUDFLARE_PROXY_SECRET = 'cloudflare-test-secret';
+  t.after(() => { delete process.env.CLOUDFLARE_PROXY_SECRET; });
+  assert.equal((await get('/api/thing', { 'x-proxy-secret': 'cloudflare-test-secret' })).status, 200);
+  assert.equal((await get('/api/thing', { 'x-nf-sign': sign(SECRET) })).status, 200);
+  assert.equal((await get('/api/thing', { 'x-proxy-secret': 'wrong-test-secret!!!!!' })).status, 401);
+  assert.equal((await get('/api/thing', { 'x-proxy-secret': '' })).status, 401);
+  assert.equal((await get('/api/thing')).status, 401);
+});
+
+test('an empty proxy header is no way in when Cloudflare is not set up', async () => {
+  process.env.NETLIFY_SIGNATURE_SECRET = SECRET;
+  delete process.env.CLOUDFLARE_PROXY_SECRET;
+  assert.equal((await get('/api/thing', { 'x-proxy-secret': '' })).status, 401);
+});
