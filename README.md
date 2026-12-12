@@ -150,12 +150,13 @@ sequenceDiagram
     App-->>S: ✅ "Lead created successfully"
 ```
 
-**Form fields:** owner name · phone (10-digit check) · site address (with a **📍 Use my current location** button) · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
+**Form fields:** owner name · phone (10-digit check; one lead per number) · site address (with a **📍 Use my current location** button) · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
 
 **Why this design?**
 - Photos are **compressed on the phone**, so uploads stay fast even on mobile data.
 - Photos go **straight to Cloudinary**, not through our server, which keeps the server light and free.
 - If saving fails (bad signal), **everything typed stays in the form**. Just tap Submit again.
+- **No duplicate leads:** a phone number can be on only one lead. Saving a number that's already there shows who added it, with an **Open lead** button. Leads in the Bin don't count, and one isn't restored over a newer lead with the same number.
 
 **📍 Use my current location** (under Site address, on Create and Edit):
 

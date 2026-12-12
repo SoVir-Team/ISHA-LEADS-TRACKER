@@ -46,5 +46,6 @@ leadSchema.index({ createdAt: -1 });
 leadSchema.index({ status: 1 });
 leadSchema.index({ area: 1, createdAt: -1 });
 leadSchema.index({ deletedAt: 1 });
+leadSchema.index({ phone: 1 }); // duplicate check
 
 export default mongoose.models.Lead || mongoose.model('Lead', leadSchema);

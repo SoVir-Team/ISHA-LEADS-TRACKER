@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { leadHref, useNavigate, useSearchParams } from '@/lib/router'
 import toast from 'react-hot-toast'
 import { api, haptic } from '@/lib/api'
+import { showSaveError } from '@/lib/saveError'
 import LeadForm from '@/components/LeadForm'
 import PageHeader from '@/components/PageHeader'
 import Spinner from '@/components/Spinner'
@@ -28,7 +29,7 @@ export default function EditLead() {
       toast.success('Lead updated')
       navigate(leadHref(id), { replace: true })
     } catch (err) {
-      toast.error(err.message)
+      showSaveError(err, navigate)
     }
   }
 

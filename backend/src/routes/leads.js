@@ -47,6 +47,16 @@ function readLocation(value) {
   return { lat: value.lat, lng: value.lng };
 }
 
+// One phone number, one live lead. Leads in the Bin don't count.
+async function duplicateOf(phone, exceptId) {
+  const other = await Lead.findOne(live({ phone, ...(exceptId && { _id: { $ne: exceptId } }) }))
+    .select('_id createdBy').populate('createdBy', 'name').lean();
+  return other && {
+    message: `A lead with this phone number already exists (added by ${other.createdBy?.name || 'someone'})`,
+    existingId: other._id,
+  };
+}
+
 async function paginate(filter, page) {
   const p = Math.max(1, parseInt(page, 10) || 1);
   const [items, total] = await Promise.all([
@@ -164,6 +174,8 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
+  const dup = await duplicateOf(data.phone);
+  if (dup) return res.status(409).json(dup);
   data.area = await canonicalArea(data.area);
   const lead = await Lead.create({ ...data, createdBy: req.user._id });
   res.status(201).json({ lead });
@@ -178,6 +190,10 @@ router.put('/:id', async (req, res) => {
 
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
+  if (data.phone !== lead.phone) {
+    const dup = await duplicateOf(data.phone, lead._id);
+    if (dup) return res.status(409).json(dup);
+  }
   if (data.area.toLowerCase() !== (lead.area || '').toLowerCase()) data.area = await canonicalArea(data.area);
 
   const keep = new Set(data.photos.map((p) => p.publicId));
@@ -212,6 +228,8 @@ router.post('/:id/restore', async (req, res) => {
   const lead = await findLead(req.params.id, { deletedAt: { $ne: null } });
   if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
   if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
+  const dup = await duplicateOf(lead.phone, lead._id);
+  if (dup) return res.status(409).json(dup);
   lead.deletedAt = null;
   lead.deletedBy = null;
   await lead.save({ timestamps: false });

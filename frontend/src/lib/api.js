@@ -27,6 +27,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     }
     const err = new Error(data.message || 'Something went wrong, please try again')
     err.status = res.status
+    err.existingId = data.existingId // set when a lead with the same phone number exists
     throw err
   }
   return data

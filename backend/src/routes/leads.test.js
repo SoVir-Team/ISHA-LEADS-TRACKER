@@ -26,7 +26,9 @@ async function call(who, method, path, body) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
-const lead = (o = {}) => ({ ownerName: 'Test Owner', phone: '9876543210', address: '1, MG Road, Udupi', area: 'Udupi', status: 'Interested', ...o });
+// Each lead gets its own phone number, since a number can be on only one live lead.
+let nextPhone = 9000000001;
+const lead = (o = {}) => ({ ownerName: 'Test Owner', phone: String(nextPhone++), address: '1, MG Road, Udupi', area: 'Udupi', status: 'Interested', ...o });
 
 before(async () => {
   await connectDB();
@@ -271,4 +273,40 @@ test('an edit without a pin keeps it; null clears it', async () => {
   assert.deepEqual(kept.body.lead.location, { lat: 13.3, lng: 74.7 });
   const cleared = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ location: null }));
   assert.equal(cleared.body.lead.location, null);
+});
+
+test('a phone number already on a lead cannot be added again', async () => {
+  const first = (await call('priya', 'POST', '/leads', lead({ phone: '9811111111' }))).body.lead;
+  for (const phone of ['9811111111', '+91 98111 11111']) {
+    const r = await call('ravi', 'POST', '/leads', lead({ phone }));
+    assert.equal(r.status, 409);
+    assert.equal(r.body.message, 'A lead with this phone number already exists (added by Priya)');
+    assert.equal(r.body.existingId, first._id);
+  }
+  assert.equal(await Lead.countDocuments({ phone: '9811111111' }), 1);
+});
+
+test('an edit cannot change the number to one another lead has, but can keep its own', async () => {
+  const other = (await call('priya', 'POST', '/leads', lead({ phone: '9822222222' }))).body.lead;
+  const mine = (await call('ravi', 'POST', '/leads', lead({ phone: '9833333333' }))).body.lead;
+  const taken = await call('ravi', 'PUT', `/leads/${mine._id}`, lead({ phone: '9822222222' }));
+  assert.equal(taken.status, 409);
+  assert.equal(taken.body.existingId, other._id);
+  assert.equal((await call('ravi', 'PUT', `/leads/${mine._id}`, lead({ phone: '9833333333', remarks: 'Same number' }))).status, 200);
+});
+
+test('an old duplicate saved before the rule can still be edited', async () => {
+  await Lead.create({ ...lead({ phone: '9844444444' }), createdBy: priya._id });
+  const old = await Lead.create({ ...lead({ phone: '9844444444' }), createdBy: ravi._id });
+  assert.equal((await call('ravi', 'PUT', `/leads/${old._id}`, lead({ phone: '9844444444', remarks: 'Still editable' }))).status, 200);
+});
+
+test('a lead in the Bin does not block its number, and is not restored over a newer one', async () => {
+  const gone = (await call('ravi', 'POST', '/leads', lead({ phone: '9855555555' }))).body.lead;
+  assert.equal((await call('ravi', 'DELETE', `/leads/${gone._id}`)).status, 200);
+  assert.equal((await call('priya', 'POST', '/leads', lead({ phone: '9855555555' }))).status, 201);
+  const r = await call('ravi', 'POST', `/leads/${gone._id}/restore`);
+  assert.equal(r.status, 409);
+  assert.equal(r.body.message, 'A lead with this phone number already exists (added by Priya)');
+  assert.ok((await Lead.findById(gone._id)).deletedAt);
 });

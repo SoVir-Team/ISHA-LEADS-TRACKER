@@ -2,6 +2,7 @@
 import { useNavigate } from '@/lib/router'
 import toast from 'react-hot-toast'
 import { api, haptic } from '@/lib/api'
+import { showSaveError } from '@/lib/saveError'
 import LeadForm from '@/components/LeadForm'
 import PageHeader from '@/components/PageHeader'
 
@@ -15,7 +16,7 @@ export default function CreateLead() {
       toast.success('Lead created successfully')
       navigate('/', { replace: true })
     } catch (err) {
-      toast.error(err.message)
+      showSaveError(err, navigate)
     }
   }
 
