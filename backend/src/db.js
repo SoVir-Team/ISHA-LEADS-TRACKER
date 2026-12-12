@@ -23,8 +23,16 @@ async function open() {
   if (!uri) throw new Error('MONGODB_URI is not set');
   // dbName is set here so the connection string doesn't need to include it.
   const connection = await mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: poolSize(), serverSelectionTimeoutMS: 8000 });
+  await upgradeLeadStatuses();
   if (memoryServer) await seedMemoryAdmin();
   return connection;
+}
+
+// "Follow-up" was split into three stages: leads saved before that are at the first one.
+// Safe to run on every start; updatedAt is left alone because nobody edited the lead.
+async function upgradeLeadStatuses() {
+  const { default: Lead, FOLLOW_UPS } = await import('./models/Lead.js');
+  await Lead.updateMany({ status: 'Follow-up' }, { status: FOLLOW_UPS[0] }, { timestamps: false });
 }
 
 export async function connectDB() {
@@ -67,7 +75,7 @@ async function seedDemoLeads(admin, count, bcrypt) {
     ownerName: `${first[i % first.length]} ${String.fromCharCode(65 + (i % 26))}.`,
     phone: String(9000000000 + ((i * 7919) % 999999999)),
     address: `${(i % 200) + 1}, ${['MG Road', 'Temple Street', 'Beach Road', 'Station Road'][i % 4]}, ${areas[i % areas.length]}`,
-    status: LEAD_STATUSES[i % 3],
+    status: LEAD_STATUSES[i % LEAD_STATUSES.length],
     remarks: i % 2 ? 'Wants lighting and curtain automation' : '',
     // Every third demo lead has no area, like leads saved before the Area field existed.
     area: i % 3 === 2 ? '' : areas[i % areas.length],

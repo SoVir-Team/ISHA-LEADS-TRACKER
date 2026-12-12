@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
-export const LEAD_STATUSES = ['Interested', 'Not Interested', 'Follow-up'];
+export const FOLLOW_UPS = ['1st Follow-up', '2nd Follow-up', '3rd Follow-up'];
+export const LEAD_STATUSES = ['Interested', 'Not Interested', ...FOLLOW_UPS, 'Completed'];
 export const MAX_PHOTOS = 3;
 
 const photoSchema = new mongoose.Schema(

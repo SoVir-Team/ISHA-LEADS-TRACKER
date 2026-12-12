@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from '@/lib/router'
 import { api, STATUSES } from '@/lib/api'
+import { isPicked } from '@/lib/statuses'
 import { useAuth } from '@/context/AuthContext'
 import useLeads from '@/hooks/useLeads'
 import LeadTable from '@/components/LeadTable'
@@ -100,7 +101,7 @@ export default function AllLeads() {
         <div className="flex flex-wrap gap-2">
           <button className="chip" aria-pressed={!status} onClick={() => update({ status: '' })}>All</button>
           {STATUSES.map((s) => (
-            <button key={s} className="chip" aria-pressed={status === s} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
+            <button key={s} className="chip" aria-pressed={isPicked(status, s)} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
           ))}
         </div>
       </div>

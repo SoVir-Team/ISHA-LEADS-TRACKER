@@ -150,7 +150,7 @@ sequenceDiagram
     App-->>S: ✅ "Lead created successfully"
 ```
 
-**Form fields:** owner name · phone (10-digit check; one lead per number) · site address (with a **📍 Use my current location** button) · area (required; suggests areas already in use) · status (**Interested / Not Interested / Follow-up**) · remarks · up to 3 photos (optional).
+**Form fields:** owner name · phone (10-digit check; one lead per number) · site address (with a **📍 Use my current location** button) · area (required; suggests areas already in use) · status (**Interested / Not Interested / 1st, 2nd or 3rd Follow-up / Completed**) · remarks · up to 3 photos (optional).
 
 **Why this design?**
 - Photos are **compressed on the phone**, so uploads stay fast even on mobile data.
@@ -296,7 +296,7 @@ erDiagram
         string ownerName
         string phone
         string address
-        string status "Interested / Not Interested / Follow-up"
+        string status "Interested / Not Interested / 1st-3rd Follow-up / Completed"
         string remarks
         string area
         list photos "up to 3 Cloudinary links"

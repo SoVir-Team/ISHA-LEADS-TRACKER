@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { STATUSES, haptic } from '@/lib/api'
 import PhotoPicker from './PhotoPicker'
-import SegmentedControl from './SegmentedControl'
+import { TONES } from '@/lib/statuses'
 import Icon from './Icon'
 import AreaField from './AreaField'
 import { refreshAreas } from '@/lib/areaCache'
@@ -10,7 +10,6 @@ import toast from 'react-hot-toast'
 import UseLocationButton from './UseLocationButton'
 
 const empty = { ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [], location: null }
-const TONES = { Interested: 'text-ok', 'Not Interested': 'text-bad', 'Follow-up': 'text-warn' }
 
 function check(field, form) {
   if (field === 'ownerName' && !form.ownerName.trim()) return 'Enter the owner name'
@@ -145,7 +144,21 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
       <Section title="Visit outcome">
         <div>
           <span id="status" tabIndex={-1} className="label outline-none">Status</span>
-          <SegmentedControl name="status" options={STATUSES} value={form.status} onChange={(v) => setValue('status', v)} invalid={Boolean(errors.status)} tones={TONES} />
+          <div role="radiogroup" aria-labelledby="status" aria-invalid={Boolean(errors.status) || undefined} className="grid grid-cols-2 gap-2">
+            {STATUSES.map((s) => {
+              const on = form.status === s
+              return (
+                <label key={s}
+                  className={`pressable flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-center text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
+                    on ? `${TONES[s].bg} ${TONES[s].text} ring-2 ring-current` : `bg-surface-2 text-muted ring-1 ${errors.status ? 'ring-bad' : 'ring-line'}`
+                  }`}>
+                  <input type="radio" name="status" value={s} checked={on} onChange={() => setValue('status', s)} className="sr-only" />
+                  <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${TONES[s].dot}`} aria-hidden="true" />
+                  {s}
+                </label>
+              )
+            })}
+          </div>
           {err('status')}
         </div>
         <div>

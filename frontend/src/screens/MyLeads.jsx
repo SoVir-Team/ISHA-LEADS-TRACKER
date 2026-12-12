@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from '@/lib/router'
 import toast from 'react-hot-toast'
 import { api, STATUSES } from '@/lib/api'
+import { isPicked } from '@/lib/statuses'
 import { deleteLead } from '@/lib/deleteLead'
 import { namedFirst } from '@/lib/areaCache'
 import useLeads from '@/hooks/useLeads'
@@ -91,7 +92,7 @@ export default function MyLeads() {
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <button className="chip" aria-pressed={!status} onClick={() => update({ status: '' })}>All</button>
           {STATUSES.map((s) => (
-            <button key={s} className="chip" aria-pressed={status === s} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
+            <button key={s} className="chip" aria-pressed={isPicked(status, s)} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
           ))}
         </div>
         {showAreas && (

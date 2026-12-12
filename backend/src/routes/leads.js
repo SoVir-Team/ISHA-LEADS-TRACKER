@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import Lead, { LEAD_STATUSES, MAX_PHOTOS } from '../models/Lead.js';
+import Lead, { FOLLOW_UPS, LEAD_STATUSES, MAX_PHOTOS } from '../models/Lead.js';
 import User from '../models/User.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
@@ -24,7 +24,8 @@ function readLeadInput(body = {}) {
     ownerName: String(body.ownerName ?? '').trim(),
     phone: String(body.phone ?? '').replace(/\D/g, '').slice(-10),
     address: String(body.address ?? '').trim(),
-    status: body.status,
+    // An app that hasn't refreshed since there was a single "Follow-up" still sends it.
+    status: body.status === 'Follow-up' ? FOLLOW_UPS[0] : body.status,
     area: normalizeArea(body.area),
     remarks: String(body.remarks ?? '').trim(),
     photos: Array.isArray(body.photos) ? body.photos.map((p) => ({ url: p?.url, publicId: p?.publicId })) : [],
@@ -86,7 +87,11 @@ function searchFilter(search) {
   return { $or: [{ ownerName: rx }, { phone: rx }, { address: rx }, { area: rx }] };
 }
 
-const statusFilter = (status) => (LEAD_STATUSES.includes(status) ? { status } : {});
+// "Follow-up" means any of the three follow-up stages.
+function statusFilter(status) {
+  if (status === 'Follow-up') return { status: { $in: FOLLOW_UPS } };
+  return LEAD_STATUSES.includes(status) ? { status } : {};
+}
 
 // Counts for the Home dashboard: total, last 7 days, and per status.
 async function stats(filter) {
@@ -99,6 +104,7 @@ async function stats(filter) {
   ]);
   const byStatus = Object.fromEntries(LEAD_STATUSES.map((s) => [s, 0]));
   for (const g of groups) if (g._id in byStatus) byStatus[g._id] = g.n;
+  byStatus['Follow-up'] = FOLLOW_UPS.reduce((sum, s) => sum + byStatus[s], 0);
   return { total, week, byStatus };
 }
 
@@ -157,13 +163,12 @@ router.get('/', async (req, res) => {
   const { search, staff, status, area, from, to, page } = req.query;
   const filter = {};
   if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
-  if (status && LEAD_STATUSES.includes(status)) filter.status = status;
   if (from || to) {
     filter.createdAt = {};
     if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
     if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
   }
-  Object.assign(filter, areaFilter(area), searchFilter(search));
+  Object.assign(filter, statusFilter(status), areaFilter(area), searchFilter(search));
   res.json(await paginate(filter, page));
 });
 

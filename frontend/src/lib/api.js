@@ -33,7 +33,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
-export const STATUSES = ['Interested', 'Not Interested', 'Follow-up']
+export { STATUSES } from './statuses'
 
 // Cloudinary can resize/compress on the fly: use small images in lists, bigger in the viewer.
 export function photoUrl(url, width) {

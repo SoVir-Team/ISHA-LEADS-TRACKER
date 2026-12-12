@@ -360,3 +360,26 @@ test('a lock left behind by a crashed copy does not block the number', async () 
   await mongoose.connection.collection('phonelocks').insertOne({ _id: phone, createdAt: new Date(Date.now() - 60_000) });
   assert.equal((await call('ravi', 'POST', '/leads', lead({ phone }))).status, 201);
 });
+
+test('a lead can be in any of the six statuses, and counts and filters see all follow-ups together', async () => {
+  const before = (await call('priya', 'GET', '/leads/mine/stats')).body.byStatus;
+  const statuses = ['Interested', 'Not Interested', '1st Follow-up', '2nd Follow-up', '3rd Follow-up', 'Completed'];
+  for (const status of statuses) assert.equal((await call('priya', 'POST', '/leads', lead({ status }))).status, 201, status);
+  const { byStatus } = (await call('priya', 'GET', '/leads/mine/stats')).body;
+  for (const status of statuses) assert.equal(byStatus[status], before[status] + 1, status);
+  assert.equal(byStatus['Follow-up'], before['Follow-up'] + 3);
+
+  const one = await call('priya', 'GET', '/leads/mine?status=2nd%20Follow-up');
+  assert.equal(one.body.total, byStatus['2nd Follow-up']);
+  for (const path of ['/leads/mine?status=Follow-up', `/leads?status=Follow-up&staff=${priya._id}`]) {
+    const res = await call('priya', 'GET', path);
+    assert.equal(res.body.total, byStatus['Follow-up'], path);
+    assert.ok(res.body.items.every((l) => l.status.endsWith(' Follow-up')), path);
+  }
+});
+
+test('an app that has not refreshed yet can still save "Follow-up"', async () => {
+  const res = await call('ravi', 'POST', '/leads', lead({ status: 'Follow-up' }));
+  assert.equal(res.status, 201);
+  assert.equal(res.body.lead.status, '1st Follow-up');
+});

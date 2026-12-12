@@ -72,7 +72,7 @@ export default function ReminderSheet({ open, lead, reminder, onClose, onSaved }
         <div>
           <span className="label">When</span>
           <div className="flex flex-wrap gap-2">
-            {presets().map((p) => chip(p.key, p.label))}
+            {presets.map((p) => chip(p.key, p.label))}
             {chip('pick', 'Pick date & time')}
           </div>
           {choice === 'pick' && (
