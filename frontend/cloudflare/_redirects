@@ -1,8 +1,0 @@
-# Copied into out/ only for Cloudflare (deploy-web.yml). Netlify would read an out/_redirects
-# before netlify.toml, so it must not be part of the normal build.
-# Old lead links (/leads/<id>). The fixed pages come first so they are never treated as an id.
-/leads/new /leads/new/ 301
-/leads/mine /leads/mine/ 301
-/leads/all /leads/all/ 301
-/leads/:id/edit /lead/edit/?id=:id 301
-/leads/:id /lead/?id=:id 301

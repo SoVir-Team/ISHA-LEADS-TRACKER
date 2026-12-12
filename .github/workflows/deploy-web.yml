@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: cp cloudflare/_redirects cloudflare/_headers out/
+      - run: cp cloudflare/_headers out/
 
       - name: Create the Pages project (first run only)
         run: |

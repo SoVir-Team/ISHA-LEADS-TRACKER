@@ -8,7 +8,8 @@ the same API on the VPS, and no data moves (MongoDB Atlas and Cloudinary stay as
   on pushes to `production`.
 - `frontend/functions/api/[[path]].js` passes `/api/*` on to the VPS with a shared secret. The API
   accepts that secret (`CLOUDFLARE_PROXY_SECRET`) as well as Netlify's signature.
-- `frontend/cloudflare/` holds the redirect and cache rules (same as `netlify.toml`).
+- `frontend/cloudflare/_headers` holds the cache rules, and `frontend/functions/leads/` redirects old
+  lead links, both as `netlify.toml` does.
 
 ## Setup, in this order
 
