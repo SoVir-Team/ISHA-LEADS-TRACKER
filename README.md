@@ -43,7 +43,7 @@ flowchart LR
 | **3. Connect** | Set up **MongoDB Atlas** for lead data and **Cloudinary** for photos, both on free plans. |
 | **4. Go live** | Pushed the code to GitHub. **Netlify** builds and publishes the site automatically on every push. |
 | **5. PWA** | Made it installable with the **"Leads by Isha"** icon, an offline banner, update notifications and automatic login renewal. |
-| **6. Team access** | Every staff member can see and edit every lead. Each save records who made it. Only a lead's creator or an admin can remove its photos. |
+| **6. Team access** | Every staff member can see every lead. Only a lead's creator or an admin can edit it. Each save records who made it. |
 
 ---
 
@@ -52,10 +52,9 @@ flowchart LR
 | | 👷 Staff | 🧑‍💼 Admin |
 |---|:---:|:---:|
 | Create a lead (with up to 3 photos) | ✅ | ✅ |
-| See, search and edit **any** lead (not in the Bin) | ✅ | ✅ |
-| Add photos to **any** lead | ✅ | ✅ |
-| Remove photos from **their own** leads | ✅ | ✅ |
-| Remove photos from **anyone's** lead | ❌ | ✅ |
+| See and search **any** lead (not in the Bin) | ✅ | ✅ |
+| Edit **their own** leads, including photos | ✅ | ✅ |
+| Edit **anyone's** lead, including photos | ❌ | ✅ |
 | Change **their own** password | ✅ | ✅ |
 | Delete **their own** leads (Undo for 10 minutes) | ✅ | ✅ |
 | Delete **anyone's** lead | ❌ | ✅ |
@@ -191,12 +190,12 @@ flowchart LR
     A["My Leads"] -->|"20 per page,<br/>newest first"| B["📱 Phone: cards<br/>💻 Desktop: table"]
     B -->|"tap a lead"| C["Lead details<br/>all fields + photos"]
     C --> D["📞 Call / WhatsApp / Map / Share"]
-    C --> E["✏️ Edit<br/>(anyone, unless in the Bin)"]
+    C --> E["✏️ Edit<br/>(creator or admin)"]
     C --> F["🗑️ Delete<br/>(creator or admin)"]
     F --> G["Photos also removed<br/>from Cloudinary"]
 ```
 
-The details page shows who added the lead and who last edited it. Removing an existing photo is limited to the lead's creator and admins; anyone can add photos.
+The details page shows who added the lead and who last edited it. Only the lead's creator or an admin can edit it, including adding or removing photos; everyone else sees it read-only.
 
 ---
 

@@ -158,7 +158,7 @@ router.get('/:id', async (req, res) => {
   if (lead.deletedAt && req.user.role !== 'admin') return res.status(404).json({ message: 'Lead not found' });
   const deleted = Boolean(lead.deletedAt);
   const owns = !deleted && canDelete(lead, req.user);
-  res.json({ lead, canEdit: !deleted, canDelete: owns, canRemovePhotos: owns });
+  res.json({ lead, canEdit: owns, canDelete: owns, canRemovePhotos: owns });
 });
 
 router.post('/', async (req, res) => {
@@ -169,11 +169,12 @@ router.post('/', async (req, res) => {
   res.status(201).json({ lead });
 });
 
-// Edit: anyone on the team can edit any lead; we record who saved it last.
+// Edit: staff edit their own leads, the admin any lead. We record who saved it last.
 router.put('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Lead not found' });
   const lead = await Lead.findOne(live({ _id: req.params.id }));
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
+  if (!canDelete(lead, req.user)) return res.status(403).json({ message: 'You can only edit your own leads' });
 
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
@@ -181,10 +182,6 @@ router.put('/:id', async (req, res) => {
 
   const keep = new Set(data.photos.map((p) => p.publicId));
   const removed = lead.photos.map((p) => p.publicId).filter((id) => !keep.has(id));
-  // Anyone can add photos; only the creator or an admin can take them away.
-  if (removed.length && !canDelete(lead, req.user)) {
-    return res.status(403).json({ message: 'Only the person who added this lead, or an admin, can remove its photos' });
-  }
   // A photo we already have keeps its stored url, so a kept id can't point at a different picture.
   const stored = new Map(lead.photos.map((p) => [p.publicId, p]));
   data.photos = data.photos.map((p) => stored.get(p.publicId) ?? p);

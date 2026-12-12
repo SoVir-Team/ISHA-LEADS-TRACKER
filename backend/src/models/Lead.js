@@ -32,7 +32,7 @@ const leadSchema = new mongoose.Schema(
     // Site location: the GPS point where staff stood when they tapped "Use my current location".
     location: { type: locationSchema, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    // Whoever saved the last edit (anyone on the team can edit any lead).
+    // Whoever saved the last edit (the lead's creator or an admin).
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Soft delete: a deleted lead sits in the Bin for 30 days and can be restored.
     deletedAt: { type: Date, default: null },

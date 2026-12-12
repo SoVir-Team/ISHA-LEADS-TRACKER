@@ -95,7 +95,7 @@ test('staff can delete their own lead, not someone else\'s', async () => {
   const detail = await call('ravi', 'GET', `/leads/${theirs._id}`);
   assert.equal(detail.status, 200);
   assert.equal(detail.body.canDelete, false);
-  assert.equal(detail.body.canEdit, true);
+  assert.equal(detail.body.canEdit, false);
 });
 
 test('staff see the whole team\'s list and stats', async () => {
@@ -110,19 +110,31 @@ test('staff see the whole team\'s list and stats', async () => {
   assert.equal(mine.body.total, all.body.total);
 });
 
-test('staff can edit a colleague\'s lead and it records who edited it', async () => {
+test('staff can read a colleague\'s lead but not edit it', async () => {
   const l = (await call('priya', 'POST', '/leads', lead())).body.lead;
-  const put = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'Filled in by Ravi' }));
-  assert.equal(put.status, 200);
-  const r = await call('ravi', 'GET', `/leads/${l._id}`);
-  assert.equal(r.body.lead.remarks, 'Filled in by Ravi');
-  assert.equal(r.body.lead.updatedBy.name, 'Ravi');
-  assert.equal(r.body.lead.createdBy.name, 'Priya');
+  const detail = await call('ravi', 'GET', `/leads/${l._id}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.canEdit, false);
+  const put = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'Changed by Ravi' }));
+  assert.equal(put.status, 403);
+  assert.equal(put.body.message, 'You can only edit your own leads');
+  assert.equal((await Lead.findById(l._id)).remarks, '');
+});
+
+test('staff can edit their own lead and it records who edited it', async () => {
+  const l = (await call('ravi', 'POST', '/leads', lead())).body.lead;
+  assert.equal((await call('ravi', 'GET', `/leads/${l._id}`)).body.canEdit, true);
+  assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'Mine' }))).status, 200);
+  assert.equal((await call('priya', 'GET', `/leads/${l._id}`)).body.lead.updatedBy.name, 'Ravi');
 });
 
 test('admin can edit any lead', async () => {
   const l = (await call('ravi', 'POST', '/leads', lead())).body.lead;
+  assert.equal((await call('admin', 'GET', `/leads/${l._id}`)).body.canEdit, true);
   assert.equal((await call('admin', 'PUT', `/leads/${l._id}`, lead({ ownerName: 'Edited By Boss' }))).status, 200);
+  const saved = (await call('ravi', 'GET', `/leads/${l._id}`)).body.lead;
+  assert.equal(saved.updatedBy.name, 'Boss');
+  assert.equal(saved.createdBy.name, 'Ravi');
 });
 
 test('staff names list has names only', async () => {
@@ -146,25 +158,21 @@ test('only the creator or admin is told they can remove photos', async () => {
   assert.equal((await call('admin', 'GET', `/leads/${theirs._id}`)).body.canRemovePhotos, true);
 });
 
-test('staff cannot remove photos from a colleague\'s lead, but can edit it', async () => {
+test('staff cannot add or remove photos on a colleague\'s lead', async () => {
   const l = await Lead.create({ ...lead(), photos: [photo('p1')], createdBy: priya._id });
-  const strip = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [] }));
-  assert.equal(strip.status, 403);
+  for (const photos of [[], [photo('p1'), photo('p4')]]) {
+    assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos }))).status, 403);
+  }
   assert.equal((await Lead.findById(l._id)).photos.length, 1);
-  const keep = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [photo('p1')], remarks: 'Kept the photo' }));
-  assert.equal(keep.status, 200);
-  const saved = await Lead.findById(l._id);
-  assert.equal(saved.photos.length, 1);
-  assert.equal(saved.remarks, 'Kept the photo');
 });
 
-test('a kept photo keeps its stored url, and swapping one out counts as removing it', async () => {
+test('the creator can remove their photos, and a kept photo keeps its stored url', async () => {
   const l = await Lead.create({ ...lead(), photos: [photo('p3')], createdBy: priya._id });
   const forged = { ...photo('other'), publicId: 'isha-leads/p3' };
-  assert.equal((await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [forged] }))).status, 200);
+  assert.equal((await call('priya', 'PUT', `/leads/${l._id}`, lead({ photos: [forged] }))).status, 200);
   assert.equal((await Lead.findById(l._id)).photos[0].url, photo('p3').url);
-  const swap = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ photos: [photo('p4')] }));
-  assert.equal(swap.status, 403);
+  assert.equal((await call('priya', 'PUT', `/leads/${l._id}`, lead({ photos: [] }))).status, 200);
+  assert.equal((await Lead.findById(l._id)).photos.length, 0);
 });
 
 test('admin can remove photos from anyone\'s lead', async () => {
@@ -259,8 +267,8 @@ test('a bad site pin is refused', async () => {
 
 test('an edit without a pin keeps it; null clears it', async () => {
   const l = (await call('ravi', 'POST', '/leads', lead({ location: { lat: 13.3, lng: 74.7 } }))).body.lead;
-  const kept = await call('priya', 'PUT', `/leads/${l._id}`, lead({ remarks: 'called' }));
+  const kept = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ remarks: 'called' }));
   assert.deepEqual(kept.body.lead.location, { lat: 13.3, lng: 74.7 });
-  const cleared = await call('priya', 'PUT', `/leads/${l._id}`, lead({ location: null }));
+  const cleared = await call('ravi', 'PUT', `/leads/${l._id}`, lead({ location: null }));
   assert.equal(cleared.body.lead.location, null);
 });
