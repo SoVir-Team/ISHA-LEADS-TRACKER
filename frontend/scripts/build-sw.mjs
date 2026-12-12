@@ -11,6 +11,7 @@ const { count, size, warnings } = await generateSW({
   skipWaiting: false,
   clientsClaim: true,
   cleanupOutdatedCaches: true,
+  importScripts: ['/push-sw.js'], // shows reminder notifications
   maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
   // Static export: /lead/?id=… is one page whatever the id, so ignore query strings when matching.
   ignoreURLParametersMatching: [/.*/],

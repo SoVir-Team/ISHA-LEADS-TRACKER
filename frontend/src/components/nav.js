@@ -6,6 +6,7 @@ export function navItems(role) {
     { to: '/leads/new', label: 'New Lead', icon: 'plus', primary: true },
     { to: '/leads/all', label: 'All Leads', icon: 'stack' },
   ]
+  items.push({ to: '/reminders', label: 'Reminders', icon: 'bell', desktopOnly: true })
   if (role === 'admin') {
     items.push({ to: '/admin/staff', label: 'Team', icon: 'users', desktopOnly: true },
     { to: '/admin/bin', label: 'Bin', icon: 'trash', desktopOnly: true })

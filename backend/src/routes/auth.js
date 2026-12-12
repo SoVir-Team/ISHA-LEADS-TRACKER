@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import LoginAttempt from '../models/LoginAttempt.js';
+import PushSubscription from '../models/PushSubscription.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 
 const router = Router();
@@ -67,6 +68,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.passwordHash = await bcrypt.hash(next, 10);
   user.passwordChangedAt = new Date();
   await user.save();
+  await PushSubscription.deleteMany({ user: user._id }); // this phone signs up again right after
   // Other phones are signed out; this one gets a fresh login.
   res.json({ token: signToken(user), message: 'Password changed' });
 });

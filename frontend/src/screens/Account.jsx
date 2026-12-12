@@ -1,4 +1,5 @@
 'use client'
+import { syncPush } from '@/lib/push'
 import { useState } from 'react'
 import { Link } from '@/lib/router'
 import toast from 'react-hot-toast'
@@ -52,6 +53,7 @@ export default function Account() {
       setForm(empty)
       setPwSheet(false)
       haptic(25)
+      syncPush() // the change signed all phones out of notifications; sign this one up again
       toast.success('Password changed')
     } catch (err) {
       toast.error(err.message)
@@ -85,6 +87,7 @@ export default function Account() {
 
       <h2 className="mt-9 mb-3 px-1 t-overline text-muted">Leads</h2>
       <div className="group-list">
+        <Item icon="bell" label="Reminders" detail="Notes your phone will remind you about" to="/reminders" />
         <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/leads/all" />
       </div>
 

@@ -12,23 +12,27 @@ export function poolSize(env = process.env) {
   return n > 0 ? n : 5;
 }
 
+async function open() {
+  let uri = process.env.MONGODB_URI;
+  if (process.env.USE_MEMORY_DB === '1') {
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
+    memoryServer = await MongoMemoryServer.create();
+    uri = memoryServer.getUri('isha_leads');
+    console.log('Using in-memory MongoDB (data is lost when the server stops)');
+  }
+  if (!uri) throw new Error('MONGODB_URI is not set');
+  // dbName is set here so the connection string doesn't need to include it.
+  const connection = await mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: poolSize(), serverSelectionTimeoutMS: 8000 });
+  if (memoryServer) await seedMemoryAdmin();
+  return connection;
+}
+
 export async function connectDB() {
   if (cached.conn) return cached.conn;
-  if (!cached.promise) {
-    let uri = process.env.MONGODB_URI;
-    if (process.env.USE_MEMORY_DB === '1') {
-      const { MongoMemoryServer } = await import('mongodb-memory-server');
-      memoryServer = await MongoMemoryServer.create();
-      uri = memoryServer.getUri('isha_leads');
-      console.log('Using in-memory MongoDB (data is lost when the server stops)');
-    }
-    if (!uri) throw new Error('MONGODB_URI is not set');
-    // dbName is set here so the connection string doesn't need to include it.
-    cached.promise = mongoose.connect(uri, { dbName: 'isha_leads', maxPoolSize: poolSize(), serverSelectionTimeoutMS: 8000 });
-  }
+  // Set before anything is awaited, so two callers at once share one connection.
+  cached.promise ||= open();
   try {
     cached.conn = await cached.promise;
-    if (memoryServer) await seedMemoryAdmin();
   } catch (err) {
     cached.promise = null;
     throw err;

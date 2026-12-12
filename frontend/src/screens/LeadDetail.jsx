@@ -7,6 +7,7 @@ import { api, formatDate, initials, photoUrl } from '@/lib/api'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import ReminderSheet from '@/components/ReminderSheet'
 import { Block } from '@/components/Skeleton'
 import Icon from '@/components/Icon'
 import { deleteLead } from '@/lib/deleteLead'
@@ -142,6 +143,7 @@ export default function LeadDetail() {
   const [viewer, setViewer] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [reminding, setReminding] = useState(false)
 
   useEffect(() => {
     api(`/leads/${id}`).then(setState).catch((e) => setError(e.message))
@@ -222,6 +224,14 @@ export default function LeadDetail() {
         <Action onClick={share} icon="share" label="Share" />
       </div>
 
+      {!lead.deletedAt && (
+        <div className="group-list mt-4">
+          <button onClick={() => setReminding(true)} className="row-hover flex w-full items-center gap-4 px-4 py-4 text-left font-medium active:bg-surface-2 sm:px-5">
+            <Icon name="bell" className="h-5 w-5 text-gold-strong" /> Remind me <Icon name="chevronRight" className="ml-auto h-4 w-4 text-faint" />
+          </button>
+        </div>
+      )}
+
       <h2 className="mt-9 mb-3 px-1 t-overline text-muted">Details</h2>
       <div className="group-list">
         <Row label="Phone" icon="phone"><span className="font-medium tabular-nums">{lead.phone}</span></Row>
@@ -250,6 +260,8 @@ export default function LeadDetail() {
       )}
 
       {viewer !== null && <Viewer photos={photos} start={viewer} onClose={() => setViewer(null)} />}
+
+      <ReminderSheet open={reminding} lead={lead} onClose={() => setReminding(false)} />
 
       <ConfirmDialog
         open={confirming}

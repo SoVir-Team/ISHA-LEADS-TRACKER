@@ -267,6 +267,16 @@ flowchart TB
 
 ---
 
+### ⏰ 7. Reminders
+
+Staff tap **Remind me** on a lead (or **New reminder** on the Reminders screen), write a note and pick a time. At that time their phone shows a notification titled **Isha · Reminder** with its usual notification sound, even if the app is closed. Each person sees only their own reminders.
+
+- The server checks for due reminders every 30 seconds and sends them by Web Push (free).
+- The phone asks for notification permission when the first reminder is saved. iPhone needs the app added to the Home Screen.
+- Signing out stops notifications on that phone.
+- Sending needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on the server; the Netlify preview builds don't send.
+
+---
 ## 🗄️ What's stored
 
 **Privacy:** a lead's site location is the customer's personal data. It is taken only when staff tap the button, only the two numbers go to Geoapify (never names or phones), and it is kept and deleted together with the lead. See `docs/decisions/ADR-002-site-location-geoapify.md`.
@@ -395,7 +405,7 @@ Netlify should only publish `production` (Branch deploys: **None**). If you ever
 2. On the VPS: `sudo bash deploy/bootstrap.sh leads-api.sovirtechnologies.in` (copy the `deploy/` folder there first). It prints the values for step 3.
 3. GitHub → Settings → Environments → **production**:
    - Variable `API_HOST`
-   - Secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NETLIFY_SIGNATURE_SECRET`, `GEOAPIFY_API_KEY` (optional: without it the location button says lookup is not set up)
+   - Secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NETLIFY_SIGNATURE_SECRET`, `GEOAPIFY_API_KEY` (optional: without it the location button says lookup is not set up), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional: without them reminders don't send; make the pair once with `npx web-push generate-vapid-keys`)
 4. Netlify → Environment variables: `API_SIGNATURE_TOKEN` = the same value as `NETLIFY_SIGNATURE_SECRET` (a long random string).
 5. Actions → **Deploy API** → Run workflow on `production`, then release as usual.
 

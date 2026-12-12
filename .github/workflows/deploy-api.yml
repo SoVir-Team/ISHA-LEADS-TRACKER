@@ -4,7 +4,8 @@
 # Setup (GitHub > Settings > Environments > "production"):
 #   Secrets:   MONGODB_URI, JWT_SECRET, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY,
 #              CLOUDINARY_API_SECRET, NETLIFY_SIGNATURE_SECRET (same value as Netlify's
-#              API_SIGNATURE_TOKEN), SSH_PRIVATE_KEY (printed by deploy/bootstrap.sh), SSH_KNOWN_HOSTS
+#              API_SIGNATURE_TOKEN), VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY (optional, for reminders;
+#              make once with: npx web-push generate-vapid-keys), SSH_PRIVATE_KEY (printed by deploy/bootstrap.sh), SSH_KNOWN_HOSTS
 #   Variables: API_HOST = the API address given to deploy/bootstrap.sh
 #
 # Roll back: Actions > "Deploy API" > Run workflow on `production`, with the commit SHA of one
@@ -125,6 +126,8 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           NETLIFY_SIGNATURE_SECRET: ${{ secrets.NETLIFY_SIGNATURE_SECRET }}
           GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           line() {
             local value="${!1}"
@@ -142,6 +145,8 @@ jobs:
             line NETLIFY_SIGNATURE_SECRET
             # Optional: without it the address lookup answers "not set up" and the rest works.
             if [ -n "$GEOAPIFY_API_KEY" ]; then line GEOAPIFY_API_KEY; fi
+            # Optional: without both, reminders are saved but no notifications are sent.
+            if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then line VAPID_PUBLIC_KEY; line VAPID_PRIVATE_KEY; fi
           } | ssh api 'umask 077 && cat > ~/isha-leads/shared/app.env.new && mv ~/isha-leads/shared/app.env.new ~/isha-leads/shared/app.env'
 
       - name: Switch to the new release

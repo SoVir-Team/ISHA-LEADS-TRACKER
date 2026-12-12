@@ -7,7 +7,7 @@ import {
   MagnifyingGlass, Image as ImageIcon, SlidersHorizontal, Export, Copy, Check, DotsThree, DotsThreeVertical,
   List, PlusSquare, Compass, DownloadSimple, Eye, EyeSlash, LockSimple, Key, CalendarBlank, Info,
   TrendUp, Sparkle, Fire, Clock, ShieldCheck, WifiSlash, ArrowsClockwise, Desktop, DeviceMobile, Link as LinkIcon,
-  Note, CheckCircle,
+  Note, CheckCircle, Bell,
 } from '@phosphor-icons/react'
 
 const map = {
@@ -19,7 +19,7 @@ const map = {
   plusSquare: PlusSquare, compass: Compass, download: DownloadSimple, install: DownloadSimple, eye: Eye,
   eyeOff: EyeSlash, lock: LockSimple, key: Key, calendar: CalendarBlank, info: Info, trend: TrendUp,
   sparkle: Sparkle, flame: Fire, clock: Clock, shield: ShieldCheck, wifiOff: WifiSlash, refresh: ArrowsClockwise,
-  monitor: Desktop, smartphone: DeviceMobile, link: LinkIcon, note: Note, checkCircle: CheckCircle,
+  monitor: Desktop, smartphone: DeviceMobile, link: LinkIcon, note: Note, checkCircle: CheckCircle, bell: Bell,
 }
 
 // strokeWidth is accepted for older call sites: thicker strokes map to a heavier weight.

@@ -1,6 +1,7 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api, getToken, setToken } from '@/lib/api'
+import { disablePush, syncPush } from '@/lib/push'
 
 const AuthContext = createContext(null)
 const USER_KEY = 'isha_user'
@@ -27,6 +28,7 @@ export function AuthProvider({ children }) {
       .then((d) => {
         if (d.token) setToken(d.token)
         setUser(d.user)
+        syncPush()
       })
       .catch((err) => {
         // Only a real "not logged in" answer logs the user out. No signal or a server hiccup keeps them in.
@@ -37,7 +39,7 @@ export function AuthProvider({ children }) {
 
   // Any 401 from the API logs the user out.
   useEffect(() => {
-    const onLogout = () => setUser(null)
+    const onLogout = () => { disablePush(); setUser(null) }
     window.addEventListener('auth:logout', onLogout)
     return () => window.removeEventListener('auth:logout', onLogout)
   }, [setUser])
@@ -46,10 +48,13 @@ export function AuthProvider({ children }) {
     const d = await api('/auth/login', { method: 'POST', body: { email, password } })
     setToken(d.token)
     setUser(d.user)
+    syncPush()
     return d.user
   }, [setUser])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // While still signed in, so the server can forget this phone. Never holds up logging out.
+    await Promise.race([disablePush(), new Promise((r) => setTimeout(r, 2000))])
     setToken(null)
     setUser(null)
   }, [setUser])

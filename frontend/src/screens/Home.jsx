@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import useLeads from '@/hooks/useLeads'
 import PageHeader from '@/components/PageHeader'
 import LeadTable from '@/components/LeadTable'
+import UpcomingReminders from '@/components/UpcomingReminders'
 import InstallBanner from '@/components/InstallBanner'
 import { LeadListSkeleton, Block } from '@/components/Skeleton'
 import Icon from '@/components/Icon'
@@ -128,6 +129,8 @@ export default function Home() {
           </span>
         </div>
       </Link>
+
+      <UpcomingReminders />
 
       <Stats title={isAdmin ? 'Your leads' : 'Your numbers'} data={mine} link="/leads/mine" />
       <Stats title="Whole team" data={team} link="/leads/all" />

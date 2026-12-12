@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import PushSubscription from '../models/PushSubscription.js';
 
 const router = Router(); // admin-only (guarded in app.js)
 
@@ -37,6 +38,8 @@ router.patch('/:id', async (req, res) => {
     user.passwordChangedAt = new Date(); // signs the staff member out of their other phones
   }
   await user.save();
+  // Their phones stop getting reminders; a phone signs up again when they next log in on it.
+  if (!user.isActive || req.body?.password !== undefined) await PushSubscription.deleteMany({ user: user._id });
   res.json({ user: user.toPublic() });
 });
 

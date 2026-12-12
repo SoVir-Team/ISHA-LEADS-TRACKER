@@ -7,6 +7,8 @@ import leadRoutes from './routes/leads.js';
 import userRoutes from './routes/users.js';
 import uploadRoutes from './routes/uploads.js';
 import addressRoutes from './routes/address.js';
+import reminderRoutes from './routes/reminders.js';
+import pushRoutes from './routes/push.js';
 
 if (!process.env.JWT_SECRET) console.warn('WARNING: JWT_SECRET is not set');
 
@@ -33,6 +35,8 @@ api.use('/auth', authRoutes);
 api.use('/leads', requireAuth, leadRoutes);
 api.use('/uploads', requireAuth, uploadRoutes);
 api.use('/address', requireAuth, addressRoutes);
+api.use('/reminders', requireAuth, reminderRoutes);
+api.use('/push', requireAuth, pushRoutes);
 api.use('/users', requireAuth, requireRole('admin'), userRoutes);
 api.use((req, res) => res.status(404).json({ message: 'Not found' }));
 

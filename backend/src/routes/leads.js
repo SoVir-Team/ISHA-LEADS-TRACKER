@@ -6,6 +6,7 @@ import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
 import { areaFilter, canDelete, canRestore, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
 import { canonicalArea } from '../lib/canonicalArea.js';
+import { withPhoneLock } from '../lib/phoneLock.js';
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -61,20 +62,6 @@ async function duplicateOf(phone, exceptId) {
     message: `A lead with this phone number already exists (added by ${other.createdBy?.name || 'someone'})`,
     existingId: other._id,
   };
-}
-
-// Saves for the same number run one after another, so two saves at the same moment can't both
-// pass the duplicate check. Works because the API runs as one process (deploy/ecosystem.config.cjs).
-const phoneQueues = new Map();
-async function onePerPhone(phone, fn) {
-  const run = (phoneQueues.get(phone) || Promise.resolve()).then(fn);
-  const tail = run.catch(() => {});
-  phoneQueues.set(phone, tail);
-  try {
-    return await run;
-  } finally {
-    if (phoneQueues.get(phone) === tail) phoneQueues.delete(phone);
-  }
 }
 
 async function paginate(filter, page) {
@@ -195,7 +182,7 @@ router.post('/', async (req, res) => {
   const { data, error } = readLeadInput(req.body);
   if (error) return res.status(400).json({ message: error });
   data.area = await canonicalArea(data.area);
-  await onePerPhone(data.phone, async () => {
+  await withPhoneLock(data.phone, async () => {
     const dup = await duplicateOf(data.phone);
     if (dup) return res.status(409).json(dup);
     const lead = await Lead.create({ ...data, createdBy: req.user._id });
@@ -220,7 +207,7 @@ router.put('/:id', async (req, res) => {
   const stored = new Map(lead.photos.map((p) => [p.publicId, p]));
   data.photos = data.photos.map((p) => stored.get(p.publicId) ?? p);
   const changedPhone = data.phone !== lead.phone;
-  await onePerPhone(data.phone, async () => {
+  await withPhoneLock(data.phone, async () => {
     const dup = changedPhone && (await duplicateOf(data.phone, lead._id));
     if (dup) return res.status(409).json(dup);
     Object.assign(lead, data);
@@ -251,7 +238,7 @@ router.post('/:id/restore', async (req, res) => {
   const lead = await findLead(req.params.id, { deletedAt: { $ne: null } });
   if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
   if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
-  await onePerPhone(lead.phone, async () => {
+  await withPhoneLock(lead.phone, async () => {
     const dup = await duplicateOf(lead.phone, lead._id);
     if (dup) return res.status(409).json(dup);
     lead.deletedAt = null;

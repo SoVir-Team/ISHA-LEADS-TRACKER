@@ -341,3 +341,22 @@ test('areas?mine=1 lists only my own areas and counts', async () => {
   const team = (await call('ravi', 'GET', '/leads/areas')).body.areas;
   assert.ok(team.some((a) => a.area === 'Only Priya Town'));
 });
+
+// The VPS runs two API copies, so the lock has to live in the database. These act as the other copy.
+test('a save waits while the other API copy is saving the same number', async () => {
+  const phone = String(nextPhone++);
+  await mongoose.connection.collection('phonelocks').insertOne({ _id: phone, createdAt: new Date() });
+  let done = false;
+  const pending = call('ravi', 'POST', '/leads', lead({ phone })).finally(() => { done = true; });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(done, false, 'must wait for the lock');
+  await Lead.create({ ...lead({ phone }), createdBy: priya._id });
+  await mongoose.connection.collection('phonelocks').deleteOne({ _id: phone });
+  assert.equal((await pending).status, 409);
+});
+
+test('a lock left behind by a crashed copy does not block the number', async () => {
+  const phone = String(nextPhone++);
+  await mongoose.connection.collection('phonelocks').insertOne({ _id: phone, createdAt: new Date(Date.now() - 60_000) });
+  assert.equal((await call('ravi', 'POST', '/leads', lead({ phone }))).status, 201);
+});
