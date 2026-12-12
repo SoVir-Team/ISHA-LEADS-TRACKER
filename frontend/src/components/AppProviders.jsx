@@ -24,7 +24,9 @@ export default function AppProviders({ children }) {
       <UpdatePrompt />
       <Toaster
         position="top-center"
-        containerStyle={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
+        // bottom: auto keeps the (invisible) toast layer from covering the page. Chrome's
+        // <geolocation> button refuses taps while anything at all lies over it.
+        containerStyle={{ top: 'calc(env(safe-area-inset-top) + 12px)', bottom: 'auto' }}
         toastOptions={{
           duration: 3000,
           style: {
