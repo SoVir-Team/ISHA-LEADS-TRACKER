@@ -48,14 +48,21 @@ Check login, add a lead with a photo, a reminder, a saved WhatsApp message, an o
 and that the installed app opens with the internet off.
 
 ### 8. Final address
-1. Cloudflare → the Pages project → **Custom domains** → add `leads.sovirtechnologies.in`.
-   Do this **before** the DNS record.
-2. Where the domain's DNS is managed, add a **CNAME**: `leads` → `isha-leads-tracker.pages.dev`.
-3. Repeat step 7 there.
+The final address is `ishaleads.dpdns.org` (a free DigitalPlat domain). It was set up in this order;
+the full story is in [domain-change-guide.md](domain-change-guide.md).
+
+1. Cloudflare → **Add a domain** → `ishaleads.dpdns.org`, Free plan, no DNS records.
+2. DigitalPlat → the domain → **DNS → Nameservers**: replace theirs with the two Cloudflare gave.
+3. Once Cloudflare shows **Active**: the Pages project → **Custom domains** → add the domain.
+4. The domain → **Caching → Configuration → Browser Cache TTL** → **Respect Existing Headers**.
+5. Repeat step 7 there.
+
+The domain expires on 14 December 2027; renew it from about 16 August 2027.
 
 ### 9. Move the staff
-One person first, then the rest. Each: save any half-filled lead, open the new address, install,
-sign in (the admin can set a new password on **Team**), allow notifications, then delete the old app.
+One person first, then the rest. Each: save any half-filled lead, **log out** of the old app and
+remove it, open the new address, sign in (the admin can set a new password on **Team**), install,
+then allow notifications and location.
 
 ### 10. Keep Netlify for a few weeks
 Change nothing there. It is the fallback.
