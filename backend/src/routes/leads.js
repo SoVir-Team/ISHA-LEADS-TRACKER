@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import Lead, { FOLLOW_UPS, LEAD_STATUSES, MAX_PHOTOS } from '../models/Lead.js';
 import User from '../models/User.js';
+import ExportLog, { EXPORT_MAX, EXPORT_WINDOW_MS, EXPORTS_PER_WINDOW } from '../models/ExportLog.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
 import { areaFilter, canDelete, canRestore, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
@@ -93,6 +94,22 @@ function statusFilter(status) {
   return LEAD_STATUSES.includes(status) ? { status } : {};
 }
 
+// The filters behind My Leads and All Leads. Export uses the same two, so a file matches the screen.
+function mineFilter(user, { search, status, area }) {
+  return { createdBy: user._id, ...searchFilter(search), ...statusFilter(status), ...areaFilter(area) };
+}
+
+function allFilter({ search, staff, status, area, from, to }) {
+  const filter = {};
+  if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
+    if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
+  }
+  return Object.assign(filter, statusFilter(status), areaFilter(area), searchFilter(search));
+}
+
 // Counts for the Home dashboard: total, last 7 days, and per status.
 async function stats(filter) {
   const match = live(filter);
@@ -109,10 +126,7 @@ async function stats(filter) {
 }
 
 // My Leads: only the current user's leads, optionally searched / filtered by status.
-router.get('/mine', async (req, res) => {
-  const filter = { createdBy: req.user._id, ...searchFilter(req.query.search), ...statusFilter(req.query.status), ...areaFilter(req.query.area) };
-  res.json(await paginate(filter, req.query.page));
-});
+router.get('/mine', async (req, res) => res.json(await paginate(mineFilter(req.user, req.query), req.query.page)));
 
 router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: req.user._id })));
 
@@ -159,17 +173,53 @@ router.get('/staff', async (req, res) => {
 });
 
 // All Leads (everyone): search + filter by staff, status and date range.
-router.get('/', async (req, res) => {
-  const { search, staff, status, area, from, to, page } = req.query;
-  const filter = {};
-  if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
-  if (from || to) {
-    filter.createdAt = {};
-    if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
-    if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
+router.get('/', async (req, res) => res.json(await paginate(allFilter(req.query), req.query.page)));
+
+const EXPORT_FILTERS = { mine: ['search', 'status', 'area'], all: ['search', 'staff', 'status', 'area', 'from', 'to'] };
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+// Every lead matching the screen's filters, for an Excel or PDF file. A POST, because it
+// records who took the data (see ExportLog).
+router.post('/export', async (req, res) => {
+  const { scope, format } = req.body ?? {};
+  if (!Object.hasOwn(EXPORT_FILTERS, scope)) return res.status(400).json({ message: 'Invalid export' });
+  if (format !== 'xlsx' && format !== 'pdf') return res.status(400).json({ message: 'Invalid export' });
+  // Only plain text goes on, so nothing in the body can become a database operator.
+  const filters = {};
+  for (const key of EXPORT_FILTERS[scope]) {
+    const value = req.body[key];
+    if (typeof value === 'string' && value.trim()) filters[key] = value.trim().slice(0, 100);
   }
-  Object.assign(filter, statusFilter(status), areaFilter(area), searchFilter(search));
-  res.json(await paginate(filter, page));
+  if ([filters.from, filters.to].some((day) => day && !isDay(day))) return res.status(400).json({ message: 'Invalid date' });
+
+  const match = live(scope === 'mine' ? mineFilter(req.user, filters) : allFilter(filters));
+  const total = await Lead.countDocuments(match);
+  if (!total) return res.status(404).json({ message: 'There are no leads to export' });
+  if (total > EXPORT_MAX) {
+    return res.status(413).json({ message: `That is more than ${EXPORT_MAX} leads. Narrow the filters and export again.` });
+  }
+
+  // For the history, so the admin sees a name and not an id.
+  if (filters.staff && mongoose.isValidObjectId(filters.staff)) {
+    const person = await User.findById(filters.staff).select('name').lean();
+    if (person) filters.staffName = person.name;
+  }
+
+  // Record first, then count the exports up to this one, so requests sent all at once can't slip past together.
+  const mine = await ExportLog.create({ user: req.user._id, userName: req.user.name, scope, format, filters, count: total });
+  const since = new Date(Date.now() - EXPORT_WINDOW_MS);
+  if ((await ExportLog.countDocuments({ user: req.user._id, createdAt: { $gte: since }, _id: { $lte: mine._id } })) > EXPORTS_PER_WINDOW) {
+    await mine.deleteOne();
+    return res.status(429).json({ message: 'Too many exports. Please wait a few minutes.' });
+  }
+
+  const items = await Lead.find(match)
+    .sort({ createdAt: -1 })
+    .limit(EXPORT_MAX)
+    .select('ownerName phone address area status remarks createdAt createdBy location')
+    .populate('createdBy', 'name')
+    .lean();
+  res.json({ items, total: items.length, exportedBy: req.user.name, exportedAt: new Date() });
 });
 
 router.get('/:id', async (req, res) => {

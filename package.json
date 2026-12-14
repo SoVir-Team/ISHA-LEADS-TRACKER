@@ -20,5 +20,8 @@
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5"
   }
 }

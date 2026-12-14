@@ -10,6 +10,7 @@ import addressRoutes from './routes/address.js';
 import reminderRoutes from './routes/reminders.js';
 import pushRoutes from './routes/push.js';
 import templateRoutes from './routes/templates.js';
+import exportRoutes from './routes/exports.js';
 
 if (!process.env.JWT_SECRET) console.warn('WARNING: JWT_SECRET is not set');
 
@@ -40,6 +41,7 @@ api.use('/reminders', requireAuth, reminderRoutes);
 api.use('/push', requireAuth, pushRoutes);
 api.use('/templates', requireAuth, templateRoutes);
 api.use('/users', requireAuth, requireRole('admin'), userRoutes);
+api.use('/exports', requireAuth, requireRole('admin'), exportRoutes);
 api.use((req, res) => res.status(404).json({ message: 'Not found' }));
 
 // Works both locally (/api/...) and on Netlify, whichever path the function receives.

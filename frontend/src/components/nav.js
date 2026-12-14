@@ -9,7 +9,8 @@ export function navItems(role) {
   items.push({ to: '/reminders', label: 'Reminders', icon: 'bell', desktopOnly: true })
   if (role === 'admin') {
     items.push({ to: '/admin/staff', label: 'Team', icon: 'users', desktopOnly: true },
-    { to: '/admin/bin', label: 'Bin', icon: 'trash', desktopOnly: true })
+    { to: '/admin/bin', label: 'Bin', icon: 'trash', desktopOnly: true },
+    { to: '/admin/exports', label: 'Exports', icon: 'download', desktopOnly: true })
   }
   items.push({ to: '/account', label: 'Account', icon: 'user' })
   return items

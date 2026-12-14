@@ -241,6 +241,19 @@ flowchart LR
     B -->|"After 30 days"| D
 ```
 
+#### 📤 Export to Excel or PDF
+
+**Export** on My Leads and All Leads makes a file of exactly the leads the filters show, every page of them (up to 1000).
+
+| File | What's in it |
+|---|---|
+| **Excel** | S.No., owner, phone, area, address, status, remarks, date, collected by, links to the map and the lead |
+| **PDF** | An A4 call sheet grouped by area, with room for notes and tappable phone and map |
+
+- The file is made on the phone or computer; nothing is stored on the server. Then **Download**, or **Share** where the device can.
+- Each export is recorded (who, when, how many, which filters). Admins see this under **Account → Export history**. See `docs/decisions/ADR-003-lead-export.md`.
+- Text in the PDF can't be searched or copied, so that names in any script come out right. The Excel file has the text.
+
 ---
 
 ### 👤 5. Add staff (admin)
@@ -306,6 +319,7 @@ erDiagram
     USER ||--o{ LEAD : "adds"
     USER ||--o{ LEAD : "last edits"
     USER ||--o{ TEMPLATE : "saves up to 10"
+    USER ||--o{ EXPORTLOG : "exports"
     USER {
         string name
         string email
@@ -327,6 +341,13 @@ erDiagram
         date createdAt
         date updatedAt
         date deletedAt "set while in the Bin"
+    }
+    EXPORTLOG {
+        string userName "who exported"
+        string format "Excel or PDF"
+        object filters
+        number count "how many leads, never the leads"
+        date createdAt "deleted after a year"
     }
     TEMPLATE {
         string title

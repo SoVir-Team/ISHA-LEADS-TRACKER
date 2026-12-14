@@ -17,7 +17,9 @@ function Thumb({ lead, size = 'h-12 w-12' }) {
 
 // Leads as an iOS-style list on phones/tablets and as a table on desktops.
 // showStaff: add who collected it (All Leads). onDelete: show a delete button (My Leads).
-export default function LeadTable({ leads, showStaff = false, onDelete }) {
+// startAt: show serial numbers (My Leads, All Leads), starting from this one so they carry on across pages.
+export default function LeadTable({ leads, showStaff = false, onDelete, startAt }) {
+  const numbered = startAt != null
   const navigate = useNavigate()
   const open = (id) => navigate(leadHref(id))
 
@@ -36,7 +38,7 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
     <>
       {/* Phones & tablets */}
       <ul className="group-list xl:hidden">
-        {leads.map((l) => (
+        {leads.map((l, i) => (
           <li key={l._id}>
             <div
               role="link"
@@ -45,6 +47,11 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
               onKeyDown={(e) => e.key === 'Enter' && open(l._id)}
               className="row-hover flex cursor-pointer items-center gap-3.5 px-4 py-3.5 transition-colors active:bg-surface-2 sm:px-5"
             >
+              {numbered && (
+                <span className="-mr-1 min-w-[2ch] shrink-0 text-right t-caption font-medium text-faint tabular-nums">
+                  <span className="sr-only">Serial number </span>{startAt + i}
+                </span>
+              )}
               <Thumb lead={l} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
@@ -70,7 +77,8 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead>
             <tr className="t-overline text-muted">
-              <th className="px-6 py-4 font-medium">Owner</th>
+              {numbered && <th className="w-px py-4 pr-2 pl-6 text-right font-medium">S.No.</th>}
+              <th className={`${numbered ? 'px-4' : 'px-6'} py-4 font-medium`}>Owner</th>
               <th className="hidden px-4 py-4 font-medium 2xl:table-cell">Phone</th>
               <th className="px-4 py-4 font-medium">Area</th>
               <th className="px-4 py-4 font-medium">Address</th>
@@ -81,9 +89,10 @@ export default function LeadTable({ leads, showStaff = false, onDelete }) {
             </tr>
           </thead>
           <tbody>
-            {leads.map((l) => (
+            {leads.map((l, i) => (
               <tr key={l._id} onClick={() => open(l._id)} className="row-hover cursor-pointer border-t border-line transition-colors">
-                <td className="px-6 py-3.5">
+                {numbered && <td className="py-3.5 pr-2 pl-6 text-right text-muted tabular-nums">{startAt + i}</td>}
+                <td className={`${numbered ? 'px-4' : 'px-6'} py-3.5`}>
                   <div className="flex items-center gap-3">
                     <Thumb lead={l} size="h-10 w-10" />
                     <span className="max-w-[12rem] truncate font-medium">{l.ownerName}</span>

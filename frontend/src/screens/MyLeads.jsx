@@ -8,6 +8,8 @@ import { deleteLead } from '@/lib/deleteLead'
 import { namedFirst } from '@/lib/areaCache'
 import useLeads from '@/hooks/useLeads'
 import LeadTable from '@/components/LeadTable'
+import { serialStart } from '@/lib/paging'
+import ExportSheet from '@/components/ExportSheet'
 import Pagination from '@/components/Pagination'
 import PageHeader from '@/components/PageHeader'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -81,9 +83,13 @@ export default function MyLeads() {
         subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'} ${filtered ? 'found' : 'collected'}` : ' '}
         back="/"
         actions={
-          <Link to="/leads/new" className="icon-btn bg-surface ring-1 ring-line" aria-label="New lead">
-            <Icon name="plus" className="h-5 w-5" />
-          </Link>
+          <>
+            <ExportSheet scope="mine" total={loading || error ? 0 : data?.total}
+              filters={{ ...(search && { search }), ...(status && { status }), ...(area && { area }) }} />
+            <Link to="/leads/new" className="icon-btn bg-surface ring-1 ring-line" aria-label="New lead">
+              <Icon name="plus" className="h-5 w-5" />
+            </Link>
+          </>
         }
       />
 
@@ -122,7 +128,7 @@ export default function MyLeads() {
       )}
       {data && data.items.length > 0 && (
         <div className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
-          <LeadTable leads={data.items} onDelete={setToDelete} />
+          <LeadTable leads={data.items} onDelete={setToDelete} startAt={serialStart(data.page)} />
           <Pagination page={data.page} pages={data.pages} total={data.total} onChange={(p) => update({ page: String(p) })} />
         </div>
       )}

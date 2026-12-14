@@ -6,6 +6,8 @@ import { isPicked } from '@/lib/statuses'
 import { useAuth } from '@/context/AuthContext'
 import useLeads from '@/hooks/useLeads'
 import LeadTable from '@/components/LeadTable'
+import { serialStart } from '@/lib/paging'
+import ExportSheet from '@/components/ExportSheet'
 import Pagination from '@/components/Pagination'
 import PageHeader from '@/components/PageHeader'
 import SearchField from '@/components/SearchField'
@@ -124,11 +126,17 @@ export default function AllLeads() {
         title="All Leads"
         subtitle={data ? `${data.total} lead${data.total === 1 ? '' : 's'}${hasFilters ? ' match' : ' from the whole team'}` : ' '}
         back="/"
-        actions={user.role === 'admin' && (
-          <Link to="/admin/bin" className="icon-btn bg-surface ring-1 ring-line" aria-label="Bin: deleted leads" title="Bin">
-            <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
-          </Link>
-        )}
+        actions={
+          <>
+            <ExportSheet scope="all" total={loading || error ? 0 : data?.total}
+              filters={{ ...Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])), ...(staff && staffName && { staffName }) }} />
+            {user.role === 'admin' && (
+              <Link to="/admin/bin" className="icon-btn bg-surface ring-1 ring-line" aria-label="Bin: deleted leads" title="Bin">
+                <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
+              </Link>
+            )}
+          </>
+        }
       />
 
       <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-20 -mx-4 mb-4 space-y-3 bg-bg/85 px-4 pt-1 pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
@@ -175,7 +183,7 @@ export default function AllLeads() {
           )}
           {data && data.items.length > 0 && (
             <div className={`transition-opacity duration-200 ${loading ? 'opacity-50' : ''}`}>
-              <LeadTable leads={data.items} showStaff />
+              <LeadTable leads={data.items} showStaff startAt={serialStart(data.page)} />
               <Pagination page={data.page} pages={data.pages} total={data.total} onChange={(p) => update({ page: String(p) })} />
             </div>
           )}
