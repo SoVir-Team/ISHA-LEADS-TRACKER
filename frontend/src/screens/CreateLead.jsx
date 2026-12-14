@@ -23,7 +23,7 @@ export default function CreateLead() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title="New Lead" subtitle="Record the site visit details" back="/" />
-      <LeadForm submitLabel="Save lead" onSubmit={create} />
+      <LeadForm submitLabel="Save lead" onSubmit={create} draftKey="new" />
     </div>
   )
 }

@@ -2,19 +2,32 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { api } from '@/lib/api'
-import { getCurrentPosition, locationErrorMessage, toPosition } from '@/lib/location'
+import { getCurrentPosition, locationErrorMessage, parseCoordinates, toPosition } from '@/lib/location'
 import Icon from './Icon'
 
-const LABELS = { idle: 'Use my current location', locating: 'Finding your location…', looking: 'Looking up the address…' }
+const LABELS = { idle: 'Current location', locating: 'Locating…', looking: 'Finding address…' }
+const PASTE_ERRORS = {
+  'share-link': "That's a share link. In Maps, tap the numbers instead and copy those.",
+  other: "That isn't a location. In Maps, long-press the place and tap the numbers to copy them.",
+}
 
-// Reads the phone's position (the permission prompt appears only on tap), then asks our API for the address.
+const Spinner = () => (
+  <span className="h-4 w-4 shrink-0 animate-[spin_0.8s_linear_infinite] rounded-full motion-reduce:animate-none border-2 border-gold/25 border-t-gold" aria-hidden="true" />
+)
+
+// Two ways to set the site pin, both ending in the same address lookup:
+// - "Current location" reads the phone's position (the permission prompt appears only on tap).
+// - "Maps" opens Google Maps (mapsHref); staff copy the point there and paste it back here.
+//   It is a plain link, so it is always shown and never disabled, and it can be used again to fix a pin.
 // onFound({ address, area, location, accuracy }); address is '' when only the pin could be found.
 // If location is blocked for the app, the browser won't ask again by itself, so we show a way back:
 // Chrome's own <geolocation> button where it exists (it can ask again), otherwise the steps.
-export default function UseLocationButton({ onFound }) {
+export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
   const [supported, setSupported] = useState(false)
   const [step, setStep] = useState('idle')
+  const [source, setSource] = useState('gps') // which button started the lookup: 'gps' or 'paste'
   const [blocked, setBlocked] = useState(false)
+  const [pasteOpen, setPasteOpen] = useState(false)
 
   // Checked after mount: the page is pre-rendered without a browser.
   useEffect(() => {
@@ -26,10 +39,10 @@ export default function UseLocationButton({ onFound }) {
       .catch(() => {}) // older browsers: we find out on tap instead
     return () => status?.removeEventListener('change', update)
   }, [])
-  if (!supported) return null
 
-  async function lookup(position) {
-    setBlocked(false)
+  async function lookup(position, from = 'gps') {
+    if (from === 'gps') setBlocked(false)
+    setSource(from)
     setStep('looking')
     const location = { lat: position.lat, lng: position.lng }
     try {
@@ -45,6 +58,7 @@ export default function UseLocationButton({ onFound }) {
   }
 
   async function locate() {
+    setSource('gps')
     setStep('locating')
     let position
     try {
@@ -59,24 +73,102 @@ export default function UseLocationButton({ onFound }) {
   }
 
   const busy = step !== 'idle'
+  // A pasted point's lookup doesn't touch location, so the help card stays while it runs.
+  const showHelp = supported && blocked && !(busy && source === 'gps')
+  const showGps = supported && !showHelp
   return (
     <div className="mt-2">
-      {blocked && !busy ? (
-        <BlockedHelp onPosition={lookup} onRetry={locate} />
-      ) : (
-        <button type="button" onClick={locate} disabled={busy} aria-live="polite" className="btn-plain h-11 w-full text-[15px] disabled:opacity-100">
-          {busy ? (
-            <span className="h-4 w-4 animate-[spin_0.8s_linear_infinite] rounded-full motion-reduce:animate-none border-2 border-gold/25 border-t-gold" aria-hidden="true" />
-          ) : (
-            <Icon name="pin" className="h-4.5 w-4.5 text-gold" />
-          )}
-          {LABELS[step]}
-        </button>
+      {showHelp && <BlockedHelp onPosition={(p) => lookup(p, 'gps')} onRetry={locate} />}
+      <div className={`grid gap-2 ${showGps ? 'grid-cols-2' : ''} ${showHelp ? 'mt-2' : ''}`}>
+        {showGps && (
+          <button type="button" onClick={locate} disabled={busy} aria-live="polite"
+            className="btn-plain h-11 w-full px-3 text-[15px] whitespace-nowrap disabled:opacity-100">
+            {busy && source === 'gps' ? <Spinner /> : <Icon name="pin" className="h-4.5 w-4.5 shrink-0 text-gold" />}
+            {source === 'gps' ? LABELS[step] : LABELS.idle}
+          </button>
+        )}
+        <a href={mapsHref} target="_blank" rel="noopener noreferrer" onClick={() => { setPasteOpen(true); onOpenMaps?.() }}
+          className="btn-plain h-11 w-full px-3 text-[15px] whitespace-nowrap">
+          <Icon name="map" className="h-4.5 w-4.5 shrink-0 text-gold" /> Maps
+        </a>
+      </div>
+      {pasteOpen && (
+        <PasteFromMaps busy={busy} looking={busy && source === 'paste'} onClose={() => setPasteOpen(false)}
+          onPoint={(point) => lookup({ ...point, accuracy: 0 }, 'paste')} />
       )}
       <p className="mt-1.5 text-center text-xs text-faint">
         Address lookup by{' '}
         <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Geoapify</a>
       </p>
+    </div>
+  )
+}
+
+// Where staff paste the point copied in Google Maps. Typing works too (used on Enter or the button).
+// A wrong paste keeps the row open with a message, so they can try again straight away.
+function PasteFromMaps({ busy, looking, onPoint, onClose }) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const [hint, setHint] = useState(false)
+  const input = useRef(null)
+
+  async function use(value) {
+    if (!value.trim()) return
+    const found = parseCoordinates(value)
+    if (!found || found.error) return setError(PASTE_ERRORS[found?.error] || PASTE_ERRORS.other)
+    setError('')
+    await onPoint(found)
+    setText('')
+    onClose()
+  }
+
+  async function paste() {
+    if (busy) return
+    if (text.trim()) return use(text)
+    let copied = ''
+    try { copied = (await navigator.clipboard?.readText()) || '' } catch { /* blocked: paste by hand */ }
+    if (copied.trim()) {
+      setText(copied)
+      return use(copied)
+    }
+    setHint(true)
+    input.current?.focus()
+  }
+
+  return (
+    <div className="mt-2 rounded-2xl bg-surface-2 p-3 ring-1 ring-line">
+      <p className="text-xs text-muted">
+        In Google Maps, long-press the place, then tap the numbers (like 13.6251, 74.6903) to copy them. Come back and paste here.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <label htmlFor="maps-paste" className="sr-only">Location copied from Google Maps</label>
+        <input id="maps-paste" ref={input} className="input min-w-0 flex-1 py-2.5" placeholder="Paste the location" value={text} disabled={busy}
+          inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="done"
+          aria-invalid={Boolean(error) || undefined} aria-describedby={error ? 'maps-paste-err' : hint ? 'maps-paste-hint' : undefined}
+          onChange={(e) => { setText(e.target.value); setError('') }}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData('text')
+            if (!pasted) return
+            e.preventDefault()
+            setText(pasted)
+            use(pasted)
+          }}
+          onKeyDown={(e) => {
+            // Enter would otherwise submit the whole lead form.
+            if (e.key === 'Enter') { e.preventDefault(); use(text) }
+          }} />
+        <button type="button" onClick={paste} disabled={busy} aria-live="polite" className="btn-plain h-11 shrink-0 px-4 text-[15px] disabled:opacity-100">
+          {looking ? <Spinner /> : <Icon name="copy" className="h-4.5 w-4.5 text-gold" />}
+          {looking ? 'Finding…' : text.trim() ? 'Use' : 'Paste'}
+        </button>
+      </div>
+      {error ? (
+        <p id="maps-paste-err" className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-bad">
+          <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" /> {error}
+        </p>
+      ) : hint && !text && (
+        <p id="maps-paste-hint" className="mt-1.5 text-xs text-muted">Long-press the box above and tap Paste.</p>
+      )}
     </div>
   )
 }

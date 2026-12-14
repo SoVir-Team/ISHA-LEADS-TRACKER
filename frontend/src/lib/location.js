@@ -21,6 +21,55 @@ export function locationErrorMessage(error) {
   return "Couldn't get your location. Move to an open spot and try again, or type the address."
 }
 
+// A point in range (and not the empty 0,0), rounded like a GPS reading, or null.
+function point(lat, lng) {
+  lat = Number(lat)
+  lng = Number(lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  if (lat === 0 && lng === 0) return null
+  return { lat: round(lat), lng: round(lng) }
+}
+
+const NUM = '(-?\\d{1,3}(?:\\.\\d+)?)'
+const PAIR = new RegExp(`^\\(?\\s*${NUM}\\s*[,\\s]\\s*${NUM}\\s*\\)?$`)
+const DMS = /(\d{1,3})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([NS])[\s,]*(\d{1,3})°\s*(\d{1,2})['′]\s*(\d{1,2}(?:\.\d+)?)["″]?\s*([EW])/i
+// In a Google Maps link, !3d!4d is the place itself; @ is only where the screen was centred.
+const LINK_PATTERNS = [
+  /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+  /[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+  /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+]
+
+// What staff copy from Google Maps -> { lat, lng }, { error: 'share-link' } or null.
+// Takes "13.6251, 74.6903", 13°37'30.4"N 74°41'25.1"E, or a full Google Maps link.
+export function parseCoordinates(text) {
+  let s = String(text ?? '').trim()
+  if (!s) return null
+  if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(s)) return { error: 'share-link' }
+  try { s = decodeURIComponent(s) } catch { /* keep it as typed */ }
+
+  const pair = s.match(PAIR)
+  if (pair) return point(pair[1], pair[2])
+
+  const dms = s.match(DMS)
+  if (dms) {
+    const deg = (d, m, sec, dir) => (Number(d) + Number(m) / 60 + Number(sec) / 3600) * (/[SW]/i.test(dir) ? -1 : 1)
+    return point(deg(dms[1], dms[2], dms[3], dms[4]), deg(dms[5], dms[6], dms[7], dms[8]))
+  }
+
+  for (const pattern of LINK_PATTERNS) {
+    const m = s.match(pattern)
+    if (m) return point(m[1], m[2])
+  }
+  return null
+}
+
+// Where the Maps button opens Google Maps: at the saved pin, else the typed address, else the Area.
+export function mapsPickHref({ location, address, area } = {}) {
+  const query = location ? `${location.lat},${location.lng}` : address?.trim() || area?.trim()
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : 'https://www.google.com/maps'
+}
+
 export function mapsHref(lead) {
   const { location } = lead
   const query = location ? `${location.lat},${location.lng}` : lead.address

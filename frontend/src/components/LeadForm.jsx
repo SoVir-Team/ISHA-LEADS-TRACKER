@@ -8,8 +8,24 @@ import AreaField from './AreaField'
 import { refreshAreas } from '@/lib/areaCache'
 import toast from 'react-hot-toast'
 import UseLocationButton from './UseLocationButton'
+import { mapsPickHref } from '@/lib/location'
 
-const empty = { ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [], location: null }
+// While staff are in Google Maps, a low-memory phone may reload the app. What they typed is kept
+// for a while in this tab only (sessionStorage), and put back once when the form opens again.
+const DRAFT_MAX_AGE = 2 * 60 * 60 * 1000
+const draftStore = {
+  save(id, form) { try { sessionStorage.setItem(id, JSON.stringify({ form, savedAt: Date.now() })) } catch { /* storage full or off */ } },
+  take(id) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(id))
+      sessionStorage.removeItem(id)
+      return saved && Date.now() - saved.savedAt < DRAFT_MAX_AGE ? saved.form : null
+    } catch { return null }
+  },
+  drop(id) { try { sessionStorage.removeItem(id) } catch { /* nothing to drop */ } },
+}
+
+const empty ={ ownerName: '', phone: '', address: '', area: '', status: '', remarks: '', photos: [], location: null }
 
 function check(field, form) {
   if (field === 'ownerName' && !form.ownerName.trim()) return 'Enter the owner name'
@@ -31,13 +47,26 @@ function Section({ title, children }) {
 }
 
 // Shared by Create Lead and Edit Lead. If saving fails, everything typed stays in the form.
-export default function LeadForm({ initial = empty, submitLabel, onSubmit, lockedPhotoIds }) {
+// draftKey ('new' or the lead id) names the saved draft, so one lead's draft never opens on another.
+export default function LeadForm({ initial = empty, submitLabel, onSubmit, lockedPhotoIds, draftKey }) {
   const [form, setForm] = useState({ ...empty, ...initial })
   const [errors, setErrors] = useState({})
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const draftId = draftKey ? `lead-draft:${draftKey}` : null
   // Its Undo only works on this form, so the message goes when the form does (saved or left).
   useEffect(() => () => toast.dismiss('address-filled'), [])
+  // A draft is only still there if the page was reloaded while staff were in Google Maps:
+  // leaving the form normally (or saving) removes it.
+  useEffect(() => {
+    if (!draftId) return
+    const draft = draftStore.take(draftId)
+    if (draft) {
+      setForm({ ...empty, ...draft })
+      toast("Restored what you'd typed", { id: 'draft-restored', duration: 4000, icon: <Icon name="undo" className="h-5 w-5 text-gold" /> })
+    }
+    return () => draftStore.drop(draftId)
+  }, [draftId])
 
   const setValue = (field, value) => {
     const next = { ...form, [field]: value }
@@ -48,11 +77,12 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
   const set = (field) => (e) => setValue(field, e.target.value)
   const blur = (field) => () => setErrors((e) => ({ ...e, [field]: check(field, form) }))
 
-  // From "Use my current location": fill the address (staff can still edit it), the Area only if
-  // it's empty, and the pin. Undo puts back exactly what was there.
+  // From "Current location" or a point pasted from Google Maps: fill the address (staff can still
+  // edit it), the Area only if it's empty, and the pin. Undo puts back exactly what was there.
   function fillFromLocation({ address, area, location, accuracy }) {
-    // Lookup failed: keep the GPS point only if there was no pin yet, so a saved pin isn't silently replaced.
-    if (!address) return setForm((f) => (f.location ? f : { ...f, location }))
+    // Lookup failed: still take the new point. There is no Remove pin, so the newest point is how a
+    // wrong pin gets corrected. The address is left for staff to type.
+    if (!address) return setForm((f) => ({ ...f, location }))
     let before
     setForm((f) => {
       before = { address: f.address, area: f.area, location: f.location }
@@ -125,11 +155,11 @@ export default function LeadForm({ initial = empty, submitLabel, onSubmit, locke
           <textarea id="address" rows={3} maxLength={500} className="input resize-none" value={form.address} onChange={set('address')} onBlur={blur('address')}
             placeholder="House / site, street, area, city" {...aria('address')} />
           {err('address')}
-          <UseLocationButton onFound={fillFromLocation} />
+          <UseLocationButton onFound={fillFromLocation} mapsHref={mapsPickHref(form)}
+            onOpenMaps={() => draftId && draftStore.save(draftId, form)} />
           {form.location && (
             <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted">
               <Icon name="map" className="h-3.5 w-3.5" /> Site pin saved: Map opens this exact spot.
-              <button type="button" className="font-medium text-fg underline underline-offset-2" onClick={() => setValue('location', null)}>Remove pin</button>
             </p>
           )}
         </div>

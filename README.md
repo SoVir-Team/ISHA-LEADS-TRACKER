@@ -180,8 +180,19 @@ sequenceDiagram
 - **Area** is filled only when it's empty, using the spelling the team already uses ("udupi" → "Udupi").
 - The GPS point is saved with the lead, so **Map** opens the exact spot. Older leads without one still search by address.
 - If location is **blocked** for the app, the button turns into a short help card: on Chrome 144+ it shows Chrome's own location button, which can ask again; elsewhere it lists the steps to allow it, with **Try again**.
-- If the signal is weak or the lookup fails, a clear message appears and staff type the address as before.
+- If the signal is weak or the lookup fails, a clear message appears and staff type the address as before. The point is still saved as the pin.
 - Each person can do 20 lookups per 10 minutes, so one person or a misbehaving phone can't use up Geoapify's free 3,000 a day.
+
+**🗺 Maps** (next to Current location, on Create and Edit) is for setting the pin later, for example back at the office after a site with no network:
+
+1. Tap **Maps**: Google Maps opens at the current pin, else the typed address, else the Area.
+2. Long-press the client's place, then tap the numbers shown (like `13.6251, 74.6903`) to copy them.
+3. Come back and tap **Paste**: the pin is set and the address fills in, exactly as with Current location, with **Undo**.
+
+- It also takes degrees (`13°37'30.4"N 74°41'25.1"E`) and full Google Maps links. A share link (`maps.app.goo.gl`) hides the point, so staff are asked to copy the numbers instead.
+- **Maps** is always shown and never disabled, so it can be used again at any time to fix a wrong pin: the newest point replaces the old one. There is no Remove pin.
+- If the phone reloads the app while Google Maps is open, what was typed comes back (kept for 2 hours in that browser tab only).
+- It's free: Google Maps is only opened as a normal link, and the address lookup is the same Geoapify call.
 
 ---
 

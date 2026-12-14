@@ -30,3 +30,10 @@ Accepted
 - Only coordinates are sent to Geoapify. Site location is the customer's personal data: collected only on tap, stored with the lead, deleted with it.
 - If Geoapify is down or the key is missing, staff see a clear message and type the address as before.
 - Geoapify's free plan asks for credit; the form shows "Address lookup by Geoapify".
+
+## Update (2026-12-14): pin from Google Maps, no Remove pin
+- A **Maps** button opens Google Maps as a plain link. Staff copy a point there and paste it back, and it goes through the same lookup as GPS. This covers sites with no network: the pin can be set later from the office.
+- **"Site location" now means the point staff chose**: either where they stood (GPS) or a point they picked in Google Maps.
+- There is no Remove pin. Tapping Current location or Maps again replaces the pin, and the newest point is kept even if the address lookup fails.
+- Rejected: an embedded Google map (needs a billing account) and an embedded Geoapify map (free, but less local detail than Google Maps for finding a place from memory).
+- Only coordinates go to Geoapify, as before. Pasted text is parsed on the phone; nothing else is sent.

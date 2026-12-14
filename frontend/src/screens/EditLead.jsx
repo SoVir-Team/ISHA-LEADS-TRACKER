@@ -44,6 +44,7 @@ export default function EditLead() {
         <LeadForm
           submitLabel="Save changes"
           onSubmit={save}
+          draftKey={id}
           lockedPhotoIds={data.canRemovePhotos ? undefined : (lead.photos || []).map((p) => p.publicId)}
           initial={{
             ownerName: lead.ownerName,
