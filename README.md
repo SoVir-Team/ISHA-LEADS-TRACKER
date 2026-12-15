@@ -188,10 +188,14 @@ sequenceDiagram
 **🗺 Maps** (next to Current location, on Create and Edit) is for setting the pin later, for example back at the office after a site with no network:
 
 1. Tap **Maps**: Google Maps opens at the current pin, else the typed address, else the Area.
-2. Long-press the client's exact spot, then copy the numbers (like `13.6251, 74.6903`) or the Plus Code (like `8PJQ+MMQ Udupi`).
+2. Press and hold the client's exact spot until a pin drops, tap **Share**, then **Copy link**. (On a laptop: click the spot, then Share, then Copy link.)
 3. Come back and tap **Paste**: the pin is set and the address fills in, exactly as with Current location, with **Undo**.
 
-- It also takes degrees (`13°37'30.4"N 74°41'25.1"E`) and full Google Maps links. A share link (`maps.app.goo.gl`) hides the point, so staff are asked to copy the numbers or the Plus Code instead. A plain address is not accepted, because it could put the pin in the wrong place.
+This is the same on Android, iPhone, Windows and Mac. The Maps tap also shows these steps in the app.
+
+- Share links (`maps.app.goo.gl`) hide the point, so the server opens them (`GET /api/address/maps-link`, `backend/src/lib/mapsLink.js`). Only https Google Maps addresses are ever opened, redirects are followed by hand (at most 5, 4 seconds each) and any redirect to another site stops it.
+- A link to a **named place** (like "Chitpady") gives the place's centre, which can be a street or more from the client. The app says so and asks "Try again" or "Use it anyway". A link from a dropped pin is used straight away.
+- It also takes numbers (like `13.6251, 74.6903`), degrees (`13°37'30.4"N 74°41'25.1"E`) and Plus Codes. A plain address is not accepted, because it could put the pin in the wrong place.
 - A Plus Code is coordinates written another way. The short kind needs the town beside it, so the server looks up just the town name with Geoapify and works out the exact spot.
 - **Maps** is always shown and never disabled, so it can be used again at any time to fix a wrong pin: the newest point replaces the old one. There is no Remove pin.
 - If the phone reloads the app while Google Maps is open, what was typed comes back (kept for 2 hours in that browser tab only).

@@ -2,14 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { api } from '@/lib/api'
-import { getCurrentPosition, locationErrorMessage, parseCoordinates, parsePlusCode, toPosition } from '@/lib/location'
+import { getCurrentPosition, locationErrorMessage, readPaste, toPosition } from '@/lib/location'
 import Icon from './Icon'
 
 const LABELS = { idle: 'Current location', locating: 'Locating…', looking: 'Finding address…' }
-const PASTE_ERRORS = {
-  'share-link': "That's a share link. In Maps, copy the numbers or the Plus Code instead.",
-  other: "That isn't a location. In Maps, long-press the spot, then copy the numbers or the Plus Code.",
-}
+const PASTE_ERROR = "That isn't a Google Maps link. In Maps, press and hold the exact spot, tap Share, then Copy link."
 
 const Spinner = () => (
   <span className="h-4 w-4 shrink-0 animate-[spin_0.8s_linear_infinite] rounded-full motion-reduce:animate-none border-2 border-gold/25 border-t-gold" aria-hidden="true" />
@@ -71,6 +68,17 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
     await lookup({ ...point, accuracy: 0 }, 'paste')
   }
 
+  // A Google Maps link is opened by the server (it follows short share links). Throws if it can't be read.
+  async function resolveLink(link) {
+    setSource('paste')
+    setStep('looking')
+    try {
+      return await api(`/address/maps-link?${new URLSearchParams({ url: link })}`)
+    } finally {
+      setStep('idle')
+    }
+  }
+
   async function locate() {
     setSource('gps')
     setStep('locating')
@@ -108,7 +116,7 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
       </div>
       {pasteOpen && (
         <PasteFromMaps busy={busy} looking={busy && source === 'paste'} onClose={() => setPasteOpen(false)}
-          onPoint={(point) => lookup({ ...point, accuracy: 0 }, 'paste')} onPlusCode={lookupPlusCode} />
+          onPoint={(point) => lookup({ lat: point.lat, lng: point.lng, accuracy: 0 }, 'paste')} onPlusCode={lookupPlusCode} onResolve={resolveLink} />
       )}
       <p className="mt-1.5 text-center text-xs text-faint">
         Address lookup by{' '}
@@ -118,27 +126,50 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
   )
 }
 
-// Where staff paste the point copied in Google Maps. Typing works too (used on Enter or the button).
-// A wrong paste keeps the row open with a message, so they can try again straight away.
-function PasteFromMaps({ busy, looking, onPoint, onPlusCode, onClose }) {
+// The same three steps on every phone and computer: pin the spot, Share, Copy link.
+const STEPS = [
+  ['map', <>Press and hold the exact spot until a red pin appears.</>],
+  ['share', <>Tap <b className="text-fg">Share</b>, then <b className="text-fg">Copy link</b>.</>],
+  ['copy', <>Come back here and tap <b className="text-fg">Paste</b>.</>],
+]
+
+// Where staff paste what they copied in Google Maps: a Share link (best), or numbers or a Plus Code.
+// Typing works too (used on Enter or the button). A wrong paste keeps the row open with a message,
+// so they can try again straight away. A link to a named place asks first, because a place can be
+// a whole village.
+function PasteFromMaps({ busy, looking, onPoint, onPlusCode, onResolve, onClose }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [hint, setHint] = useState(false)
+  const [place, setPlace] = useState(null) // a named place waiting for a yes: { lat, lng, name }
   const input = useRef(null)
+
+  async function finish(point) {
+    await onPoint(point)
+    setText('')
+    setPlace(null)
+    onClose()
+  }
 
   async function use(value) {
     if (!value.trim()) return
-    const found = parseCoordinates(value)
-    const plus = !found && parsePlusCode(value)
-    if (!plus && (!found || found.error)) return setError(PASTE_ERRORS[found?.error] || PASTE_ERRORS.other)
+    const read = readPaste(value)
+    if (read.type === 'none') return setError(PASTE_ERROR)
     setError('')
-    if (plus) {
-      try { await onPlusCode(plus) } catch (err) { return setError(err.message) }
-    } else {
-      await onPoint(found)
+    setPlace(null)
+    try {
+      if (read.type === 'point') return await finish(read.point)
+      if (read.type === 'plus') {
+        await onPlusCode(read.plus)
+        setText('')
+        return onClose()
+      }
+      const spot = await onResolve(read.link)
+      if (spot.kind === 'place') return setPlace(spot)
+      await finish(spot)
+    } catch (err) {
+      setError(err.message)
     }
-    setText('')
-    onClose()
   }
 
   async function paste() {
@@ -156,15 +187,26 @@ function PasteFromMaps({ busy, looking, onPoint, onPlusCode, onClose }) {
 
   return (
     <div className="mt-2 rounded-2xl bg-surface-2 p-3 ring-1 ring-line">
-      <p className="text-xs text-muted">
-        In Google Maps, long-press the exact spot. Copy the numbers (like 13.6251, 74.6903) or the Plus Code (like 8PJQ+MMQ Udupi), then paste here.
+      <p className="text-xs font-semibold">In Google Maps</p>
+      <ol className="mt-2 space-y-2">
+        {STEPS.map(([icon, words], i) => (
+          <li key={icon} className="flex items-start gap-2.5 text-[13px] leading-snug text-muted">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface text-gold-strong ring-1 ring-line">
+              <Icon name={icon} className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 pt-1"><b className="text-fg">{i + 1}.</b> {words}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-xs text-faint">
+        On a computer: click the spot, then Share, then Copy link. Numbers (like 13.6251, 74.6903) or a Plus Code also work.
       </p>
-      <div className="mt-2 flex gap-2">
-        <label htmlFor="maps-paste" className="sr-only">Location copied from Google Maps</label>
-        <input id="maps-paste" ref={input} className="input min-w-0 flex-1 py-2.5" placeholder="Paste the location" value={text} disabled={busy}
+      <div className="mt-2.5 flex gap-2">
+        <label htmlFor="maps-paste" className="sr-only">What you copied from Google Maps</label>
+        <input id="maps-paste" ref={input} className="input min-w-0 flex-1 py-2.5" placeholder="Paste the copied link" value={text} disabled={busy}
           inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="done"
           aria-invalid={Boolean(error) || undefined} aria-describedby={error ? 'maps-paste-err' : hint ? 'maps-paste-hint' : undefined}
-          onChange={(e) => { setText(e.target.value); setError('') }}
+          onChange={(e) => { setText(e.target.value); setError(''); setPlace(null) }}
           onPaste={(e) => {
             const pasted = e.clipboardData.getData('text')
             if (!pasted) return
@@ -187,6 +229,20 @@ function PasteFromMaps({ busy, looking, onPoint, onPlusCode, onClose }) {
         </p>
       ) : hint && !text && (
         <p id="maps-paste-hint" className="mt-1.5 text-xs text-muted">Long-press the box above and tap Paste.</p>
+      )}
+      {place && (
+        <div role="alert" className="mt-2.5 rounded-xl bg-surface p-3 text-sm ring-1 ring-line">
+          <p className="font-semibold">
+            {place.name ? `“${place.name}” is a place name` : 'This link shows a map area'}, not a pinned spot.
+          </p>
+          <p className="mt-1 text-muted">
+            The pin could be a street or more from the client. For the exact spot, go back to Maps, press and hold it, then Share and Copy link.
+          </p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <button type="button" className="btn-plain h-11 px-2 text-[15px]" onClick={() => { setPlace(null); setText(''); input.current?.focus() }}>Try again</button>
+            <button type="button" className="btn-plain h-11 px-2 text-[15px]" disabled={busy} onClick={() => finish(place)}>Use it anyway</button>
+          </div>
+        </div>
       )}
     </div>
   )

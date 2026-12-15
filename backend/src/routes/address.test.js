@@ -19,12 +19,18 @@ let server, base, ravi;
 const tokens = {};
 const realFetch = globalThis.fetch;
 let geo; // what the fake Geoapify does next: (url) => Response
+let google; // what the fake Google Maps does next: (url) => Response
+let googleUrls = [];
 let geoUrls = [];
 
 globalThis.fetch = (url, opts) => {
   if (String(url).startsWith('https://api.geoapify.com/')) {
     geoUrls.push(String(url));
     return geo(String(url), opts);
+  }
+  if (/^https:\/\/(maps\.app\.goo\.gl|www\.google\.com)\//.test(String(url))) {
+    googleUrls.push(String(url));
+    return google(String(url), opts);
   }
   return realFetch(url, opts);
 };
@@ -45,6 +51,7 @@ before(async () => {
   ]);
   ravi = r;
   Object.assign(tokens, { ravi: signToken(r), priya: signToken(p), anu: signToken(a) });
+  tokens.maps = signToken(await User.create({ name: 'Maps', email: 'maps@t.local', passwordHash: 'x', role: 'staff' }));
   tokens.burst = signToken(await User.create({ name: 'Burst', email: 'burst@t.local', passwordHash: 'x', role: 'staff' }));
   server = app.listen(0);
   base = `http://127.0.0.1:${server.address().port}/api`;
@@ -52,6 +59,8 @@ before(async () => {
 
 beforeEach(() => {
   geoUrls = [];
+  googleUrls = [];
+  google = () => assert.fail('Google was called');
   geo = reply([{ name: 'Nazir Manzil', street: 'The Icon Driveway', city: 'udupi', state: 'Karnataka', postcode: '576101' }]);
   process.env.GEOAPIFY_API_KEY = 'test-geo-key';
 });
@@ -161,4 +170,58 @@ test('Plus Code mistakes get a plain message', async () => {
   assert.equal((await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '8PJQ+MMQ' })}`)).status, 400);
   assert.equal((await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '8PJQ+MMQ', near: 'Nowhere at all' })}`)).status, 404);
   assert.equal((await lookup(null, '/plus-code?code=7J5P8PJQ%2BMMQ')).status, 401);
+});
+
+const PLACE = 'https://www.google.com/maps/place/ITI+Layout+Bus+Stop/@12.9663203,77.501082,19.56z/data=!4m6!3m5!1s0x3bae3d1172bf432d:0xb5e47da72a57aa1b!8m2!3d12.9660185!4d77.5007337?entry=tts';
+const PLUS_ONLY = 'https://www.google.com/maps?q=XHPR+4MV+Indiragandhi+Musical+Fountain+Park,+Raj+Bhavan+Rd,+Vasanth+Nagar,+Bengaluru,+Karnataka+560051&ftid=0x1';
+const link = (url) => `/maps-link?${new URLSearchParams({ url })}`;
+const redirect = (to) => () => new Response(null, { status: 302, headers: { location: to } });
+
+test('a short share link to a named place gives its spot and name', async () => {
+  google = (url) => (url.startsWith('https://maps.app.goo.gl/abc') ? redirect(PLACE)() : new Response(null, { status: 200 }));
+  const r = await lookup('maps', link('https://maps.app.goo.gl/abc?g_st=ic'));
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.kind, r.body.name], ['place', 'ITI Layout Bus Stop']);
+  assert.ok(Math.abs(r.body.lat - 12.966019) < 0.00001 && Math.abs(r.body.lng - 77.500734) < 0.00001, JSON.stringify(r.body));
+  assert.deepEqual(googleUrls, ['https://maps.app.goo.gl/abc?g_st=ic']);
+  assert.equal(geoUrls.length, 0);
+});
+
+test('a full link to a dropped pin is read without any network call', async () => {
+  const r = await lookup('maps', link('https://www.google.com/maps/place/13.3317,74.7392/@13.3317,74.7392,17z'));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { lat: 13.3317, lng: 74.7392, kind: 'pin', name: '' });
+  assert.equal(googleUrls.length + geoUrls.length, 0);
+});
+
+test('a link with only a Plus Code and an address is placed using the town in it', async () => {
+  geo = (url) => { geoUrls.push(url); return Response.json({ results: [{ lat: 12.9716, lon: 77.5946 }] }); };
+  const r = await lookup('maps', link(PLUS_ONLY));
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.kind, r.body.name], ['place', 'Indiragandhi Musical Fountain Park']);
+  assert.ok(Math.abs(r.body.lat - 12.97) < 0.1 && Math.abs(r.body.lng - 77.59) < 0.1, JSON.stringify(r.body));
+  assert.equal(new URL(geoUrls[0]).searchParams.get('text'), 'Bengaluru, Karnataka 560051');
+  assert.ok(!geoUrls[0].includes('Indiragandhi'), 'only the town is sent to Geoapify');
+});
+
+test('links that are not Google Maps, or lead nowhere, get a plain message', async () => {
+  for (const bad of ['', 'hello', 'http://maps.app.goo.gl/abc', 'https://evil.com/maps/place/x', 'https://maps.app.goo.gl@evil.com/x']) {
+    assert.equal((await lookup('maps', link(bad))).status, 400, bad);
+  }
+  google = redirect('https://evil.com/x');
+  const away = await lookup('maps', link('https://maps.app.goo.gl/abc'));
+  assert.equal(away.status, 404);
+  assert.match(away.body.message, /Press and hold the exact spot/);
+  assert.deepEqual(googleUrls, ['https://maps.app.goo.gl/abc']);
+
+  google = () => { throw new Error('offline'); };
+  assert.equal((await lookup('maps', link('https://maps.app.goo.gl/def'))).status, 502);
+  assert.equal((await lookup(null, link(PLACE))).status, 401);
+});
+
+test('opening links counts toward the same limit as address lookups', async () => {
+  const sent = [];
+  for (let i = 0; i < 40 && !sent.includes(429); i++) sent.push((await lookup('maps', link(PLACE))).status);
+  assert.equal(sent.at(-1), 429);
+  assert.ok(sent.length <= 21, sent.length);
 });

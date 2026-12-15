@@ -42,3 +42,9 @@ Accepted
 - Some Android phones show a place's address and Plus Code in Google Maps but no coordinates. The paste box now takes a Plus Code too.
 - A Plus Code is turned into coordinates by arithmetic (`backend/src/lib/plusCode.js`), no library. A short code (`8PJQ+MMQ Udupi`) needs a nearby point, so the **town name** is sent to Geoapify; this is the one thing besides coordinates that goes to it.
 - Rejected: geocoding a pasted address, which can land streets away.
+
+## Update (2026-12-15): Share links
+- Staff found the numbers and the Plus Code hard to copy, and Google often shows only a place's address. **Share, Copy link** is the same on Android, iPhone, Windows and Mac, so the paste box now takes the link.
+- The server opens the link (`GET /api/address/maps-link`). This is a server-side fetch of a pasted URL, so only https `maps.app.goo.gl`, `maps.google.com` and `google.com/maps` addresses are allowed, redirects are followed by hand (max 5, 4 s each), nothing outside those hosts is contacted, and the same 20-per-10-minutes limit applies. Nothing about the lead is sent to Google.
+- Link kinds: a dropped pin (numbers in the link) is used at once; a named place gives its centre and the app asks first; a link with only a Plus Code and town is placed like a pasted short Plus Code.
+- Rejected: Android "share to app" (Android only), reading the clipboard when staff return (blocked or prompting on iPhone and Safari), and Apple Maps links.

@@ -77,6 +77,24 @@ export function parsePlusCode(text) {
   return { code: m[0].toUpperCase(), near }
 }
 
+const MAPS_LINK = /https?:\/\/(?:maps\.app\.goo\.gl|maps\.google\.com|(?:www\.)?google\.(?:com|co\.in)\/maps)(?=[/?#\s]|$)[^\s"'<>]*/i
+
+// The Google Maps link in what staff copied, or null. The phone's share text has the place name above the link.
+export function findMapsLink(text) {
+  const link = String(text ?? '').match(MAPS_LINK)?.[0]
+  return link ? link.replace(/[.,;:!)\]]+$/, '') : null
+}
+
+// What staff pasted: a Google Maps link (the server opens it), numbers or degrees, a Plus Code, or nothing usable.
+export function readPaste(text) {
+  const link = findMapsLink(text)
+  if (link) return { type: 'link', link }
+  const point = parseCoordinates(text)
+  if (point && !point.error) return { type: 'point', point }
+  const plus = parsePlusCode(text)
+  return plus ? { type: 'plus', plus } : { type: 'none' }
+}
+
 // Where the Maps button opens Google Maps: at the saved pin, else the typed address, else the Area.
 export function mapsPickHref({ location, address, area } = {}) {
   const query = location ? `${location.lat},${location.lng}` : address?.trim() || area?.trim()

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getCurrentPosition, locationErrorMessage, mapsHref, mapsPickHref, parseCoordinates, parsePlusCode, toPosition } from './location.js'
+import { getCurrentPosition, locationErrorMessage, mapsHref, findMapsLink, mapsPickHref, parseCoordinates, parsePlusCode, readPaste, toPosition } from './location.js'
 
 test('each location error gets a plain message', () => {
   assert.equal(locationErrorMessage({ code: 1 }), 'Location is blocked. Allow it in your browser settings, or type the address.')
@@ -81,4 +81,24 @@ test('a Plus Code copied from Google Maps is picked out, with the town beside it
   assert.deepEqual(parsePlusCode('Nazir Manzil, 8PJQ+MM Brahmagiri, Udupi 576101'), { code: '8PJQ+MM', near: 'Brahmagiri, Udupi 576101' })
   assert.deepEqual(parsePlusCode('7J5P8PJQ+MMQ'), { code: '7J5P8PJQ+MMQ', near: '' })
   for (const not of ['', 'Brahmagiri, Udupi', '13.6251, 74.6903', '+91 98765 43210', '8PJQ+M']) assert.equal(parsePlusCode(not), null, not)
+})
+
+test('a Google Maps link is found in whatever staff copied', () => {
+  const short = 'https://maps.app.goo.gl/DkRaEGPcPuyA6XFA8'
+  assert.equal(findMapsLink(short), short)
+  assert.equal(findMapsLink(`Chitpady, Udupi\n${short}`), short, 'the share text from the phone has the name above the link')
+  assert.equal(findMapsLink(`Look: ${short}?g_st=ic.`), `${short}?g_st=ic`, 'a full stop after the link is not part of it')
+  assert.equal(findMapsLink('(https://www.google.com/maps/place/13.33,74.73/@13.33,74.73,17z)'), 'https://www.google.com/maps/place/13.33,74.73/@13.33,74.73,17z')
+  assert.equal(findMapsLink('https://maps.google.com/?ll=13.33,74.73'), 'https://maps.google.com/?ll=13.33,74.73')
+  for (const not of ['', 'Udupi', '13.6251, 74.6903', '8PJQ+MMQ Udupi', 'https://example.com/maps/x', 'https://maps.app.goo.gl.evil.com/x']) {
+    assert.equal(findMapsLink(not), null, not)
+  }
+})
+
+test('readPaste tells a link, numbers, a Plus Code and nonsense apart', () => {
+  const short = 'https://maps.app.goo.gl/DkRaEGPcPuyA6XFA8'
+  assert.deepEqual(readPaste(short), { type: 'link', link: short })
+  assert.deepEqual(readPaste('13.6251, 74.6903'), { type: 'point', point: { lat: 13.6251, lng: 74.6903 } })
+  assert.deepEqual(readPaste('8PJQ+MMQ Udupi, Karnataka'), { type: 'plus', plus: { code: '8PJQ+MMQ', near: 'Udupi, Karnataka' } })
+  for (const none of ['', '   ', 'Chitpady, Udupi, Karnataka 576101', '9876543210']) assert.deepEqual(readPaste(none), { type: 'none' }, none)
 })
