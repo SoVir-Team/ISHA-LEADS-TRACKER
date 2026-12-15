@@ -2,6 +2,7 @@ import Reminder from '../models/Reminder.js';
 import PushSubscription from '../models/PushSubscription.js';
 import User from '../models/User.js';
 import Lead from '../models/Lead.js';
+import { canView } from './leadRules.js';
 
 export const MAX_ATTEMPTS = 5;
 const RETRY_AFTER_MS = 60_000; // also frees a reminder whose sender crashed mid-send
@@ -24,10 +25,11 @@ const claim = (now) =>
 const finish = (reminder, now) => Reminder.updateOne({ _id: reminder._id, claimedAt: reminder.claimedAt }, { $set: { sentAt: now } });
 
 async function deliver(reminder, send, now) {
-  const user = await User.findById(reminder.user).select('isActive').lean();
+  const user = await User.findById(reminder.user).select('isActive role canViewAll').lean();
   if (!user?.isActive) return finish(reminder, now);
-  const lead = reminder.lead && (await Lead.findById(reminder.lead).select('ownerName deletedAt').lean());
+  let lead = reminder.lead && (await Lead.findById(reminder.lead).select('ownerName deletedAt createdBy').lean());
   if (reminder.lead && (!lead || lead.deletedAt)) return finish(reminder, now);
+  if (lead && !canView(lead, user)) lead = null; // still remind them, without the colleague's client
 
   const phones = await PushSubscription.find({ user: reminder.user }).lean();
   const payload = {

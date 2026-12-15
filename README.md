@@ -52,14 +52,16 @@ flowchart LR
 | | 👷 Staff | 🧑‍💼 Admin |
 |---|:---:|:---:|
 | Create a lead (with up to 3 photos) | ✅ | ✅ |
-| See and search **any** lead (not in the Bin) | ✅ | ✅ |
+| Open a colleague's lead (not in the Bin) | Only if the admin allows | ✅ |
 | Edit **their own** leads, including photos | ✅ | ✅ |
 | Edit **anyone's** lead, including photos | ❌ | ✅ |
 | Change **their own** password | ✅ | ✅ |
 | Delete **their own** leads (Undo for 10 minutes) | ✅ | ✅ |
 | Delete **anyone's** lead | ❌ | ✅ |
 | Restore deleted leads from the **Bin** (kept 30 days) | ❌ | ✅ |
-| See **all leads** from everyone, with search and filters | ✅ | ✅ |
+| See **all leads** from everyone, with search and filters | Only if the admin allows | ✅ |
+| Export the **whole team's** leads | ❌ | ✅ |
+| Choose which staff can view all leads | ❌ | ✅ |
 | Add, deactivate or reactivate staff | ❌ | ✅ |
 | Reset a staff member's forgotten password | ❌ | ✅ |
 
@@ -186,10 +188,11 @@ sequenceDiagram
 **🗺 Maps** (next to Current location, on Create and Edit) is for setting the pin later, for example back at the office after a site with no network:
 
 1. Tap **Maps**: Google Maps opens at the current pin, else the typed address, else the Area.
-2. Long-press the client's place, then tap the numbers shown (like `13.6251, 74.6903`) to copy them.
+2. Long-press the client's exact spot, then copy the numbers (like `13.6251, 74.6903`) or the Plus Code (like `8PJQ+MMQ Udupi`).
 3. Come back and tap **Paste**: the pin is set and the address fills in, exactly as with Current location, with **Undo**.
 
-- It also takes degrees (`13°37'30.4"N 74°41'25.1"E`) and full Google Maps links. A share link (`maps.app.goo.gl`) hides the point, so staff are asked to copy the numbers instead.
+- It also takes degrees (`13°37'30.4"N 74°41'25.1"E`) and full Google Maps links. A share link (`maps.app.goo.gl`) hides the point, so staff are asked to copy the numbers or the Plus Code instead. A plain address is not accepted, because it could put the pin in the wrong place.
+- A Plus Code is coordinates written another way. The short kind needs the town beside it, so the server looks up just the town name with Geoapify and works out the exact spot.
 - **Maps** is always shown and never disabled, so it can be used again at any time to fix a wrong pin: the newest point replaces the old one. There is no Remove pin.
 - If the phone reloads the app while Google Maps is open, what was typed comes back (kept for 2 hours in that browser tab only).
 - It's free: Google Maps is only opened as a normal link, and the address lookup is the same Geoapify call.
@@ -208,15 +211,17 @@ flowchart LR
     F --> G["Photos also removed<br/>from Cloudinary"]
 ```
 
-The details page shows who added the lead and who last edited it. Only the lead's creator or an admin can edit it, including adding or removing photos; everyone else sees it read-only.
+The details page shows who added the lead and who last edited it. Only the lead's creator or an admin can edit it, including adding or removing photos; staff who are allowed to view all leads see it read-only, and other staff can't open it.
 
 ---
 
-### 🔎 4. All Leads (everyone)
+### 🔎 4. All Leads (admin, and staff the admin allows)
+
+Staff see only their own leads until the admin turns on **View all leads** for them on the **Team** page. Without it, All Leads says "You are not authorised to view other staff's leads. Contact admin for permission.", Home hides the **Whole team** numbers, and the server refuses the data itself. Staff with it can view and search, but still edit, delete and export only their own leads. Anyone adding a phone number that is already recorded is still told who added it, so two people don't visit the same client.
 
 ```mermaid
 flowchart LR
-    A["Anyone opens All Leads"] --> B{"Filters"}
+    A["Allowed user opens All Leads"] --> B{"Filters"}
     B --> B1["🔍 Search<br/>name / phone / address"]
     B --> B2["👤 Staff member"]
     B --> B3["🏷️ Status"]
@@ -243,7 +248,7 @@ flowchart LR
 
 #### 📤 Export to Excel or PDF
 
-**Export** on My Leads and All Leads makes a file of exactly the leads the filters show, every page of them (up to 1000).
+**Export** on My Leads (and, for the admin, All Leads) makes a file of exactly the leads the filters show, every page of them (up to 1000).
 
 | File | What's in it |
 |---|---|
@@ -312,7 +317,7 @@ Tapping **WhatsApp** on a lead shows the staff member's saved messages by title.
 ---
 ## 🗄️ What's stored
 
-**Privacy:** a lead's site location is the customer's personal data. It is taken only when staff tap the button, only the two numbers go to Geoapify (never names or phones), and it is kept and deleted together with the lead. See `docs/decisions/ADR-002-site-location-geoapify.md`.
+**Privacy:** a lead's site location is the customer's personal data. It is taken only when staff tap the button, only the two numbers (and, for a pasted short Plus Code, the town name) go to Geoapify (never client names or phones), and it is kept and deleted together with the lead. See `docs/decisions/ADR-002-site-location-geoapify.md`.
 
 ```mermaid
 erDiagram

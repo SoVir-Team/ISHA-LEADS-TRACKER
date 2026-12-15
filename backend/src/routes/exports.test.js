@@ -65,11 +65,11 @@ test('signed-out people cannot export or read the history', async () => {
 });
 
 test('all exports every live lead, newest first, without Bin leads or staff emails', async () => {
-  const r = await exportAs('ravi');
+  const r = await exportAs('admin');
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.items.map((l) => l.ownerName), ['Chitra', 'Bhat', 'Asha']);
   assert.equal(r.body.total, 3);
-  assert.equal(r.body.exportedBy, 'Ravi');
+  assert.equal(r.body.exportedBy, 'Boss');
   assert.ok(!Number.isNaN(Date.parse(r.body.exportedAt)));
   assert.deepEqual(Object.keys(r.body.items[0].createdBy), ['_id', 'name']);
   assert.equal(r.body.items[2].remarks, 'Call after 5');
@@ -103,27 +103,27 @@ test('export returns the same leads as the list for each filter, alone and combi
 });
 
 test('bad input is refused, and query objects never reach the database', async () => {
-  assert.equal((await exportAs('ravi', { scope: 'everything' })).status, 400);
-  assert.equal((await exportAs('ravi', { format: 'csv' })).status, 400);
-  assert.equal((await exportAs('ravi', { from: 'yesterday' })).status, 400);
-  assert.equal((await exportAs('ravi', { to: '2026-13-45' })).status, 400);
-  const r = await exportAs('ravi', { status: { $ne: null }, staff: { $ne: null }, area: { $ne: 'x' }, search: ['a', 'b'] });
+  assert.equal((await exportAs('admin', { scope: 'everything' })).status, 400);
+  assert.equal((await exportAs('admin', { format: 'csv' })).status, 400);
+  assert.equal((await exportAs('admin', { from: 'yesterday' })).status, 400);
+  assert.equal((await exportAs('admin', { to: '2026-13-45' })).status, 400);
+  const r = await exportAs('admin', { status: { $ne: null }, staff: { $ne: null }, area: { $ne: 'x' }, search: ['a', 'b'] });
   assert.ok([200, 404].includes(r.status), String(r.status));
   assert.equal(await ExportLog.countDocuments({ 'filters.status': { $type: 'object' } }), 0);
 });
 
 test('nothing to export is a 404, and leaves no record', async () => {
-  const r = await exportAs('ravi', { search: 'nobody-by-this-name' });
+  const r = await exportAs('admin', { search: 'nobody-by-this-name' });
   assert.equal(r.status, 404);
   assert.equal(await ExportLog.countDocuments(), 0);
 });
 
 test('one record per successful export, with filters and count but no lead data', async () => {
-  await exportAs('priya', { format: 'pdf', area: 'Kundapura', search: '' });
+  await exportAs('admin', { format: 'pdf', area: 'Kundapura', search: '' });
   const [log, ...more] = await ExportLog.find().lean();
   assert.equal(more.length, 0);
-  assert.equal(log.userName, 'Priya');
-  assert.equal(String(log.user), String(priya._id));
+  assert.equal(log.userName, 'Boss');
+  assert.equal(String(log.user), String(admin._id));
   assert.equal(log.scope, 'all');
   assert.equal(log.format, 'pdf');
   assert.deepEqual(log.filters, { area: 'Kundapura' });
@@ -138,14 +138,14 @@ test('the record names the staff member an export was filtered by, never a name 
 
 test(`more than ${10} exports in the window is refused`, async () => {
   assert.equal(EXPORTS_PER_WINDOW, 10);
-  for (let i = 0; i < EXPORTS_PER_WINDOW; i++) assert.equal((await exportAs('ravi')).status, 200);
-  assert.equal((await exportAs('ravi')).status, 429);
-  assert.equal((await exportAs('priya')).status, 200);
+  for (let i = 0; i < EXPORTS_PER_WINDOW; i++) assert.equal((await exportAs('ravi', { scope: 'mine' })).status, 200);
+  assert.equal((await exportAs('ravi', { scope: 'mine' })).status, 429);
+  assert.equal((await exportAs('priya', { scope: 'mine' })).status, 200);
   assert.equal(await ExportLog.countDocuments({ user: ravi._id }), EXPORTS_PER_WINDOW);
 });
 
 test('requests sent all at once cannot slip past the limit', async () => {
-  const results = await Promise.all(Array.from({ length: 16 }, () => exportAs('ravi')));
+  const results = await Promise.all(Array.from({ length: 16 }, () => exportAs('ravi', { scope: 'mine' })));
   assert.equal(results.filter((r) => r.status === 200).length, EXPORTS_PER_WINDOW);
   assert.equal(await ExportLog.countDocuments({ user: ravi._id }), EXPORTS_PER_WINDOW);
 });

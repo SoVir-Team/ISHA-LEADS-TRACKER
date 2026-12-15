@@ -64,6 +64,19 @@ export function parseCoordinates(text) {
   return null
 }
 
+const PLUS_CODE = /(?<![^\s,])(?:[2-9CFGHJMPQRVWX]{4}){1,2}\+[2-9CFGHJMPQRVWX]{2,3}(?![^\s,])/i
+const trimCommas = (s) => s.replace(/^[\s,]+|[\s,]+$/g, '')
+
+// A Plus Code copied from Google Maps, e.g. "8PJQ+MMQ Udupi, Karnataka" -> { code, near }, or null.
+// `near` is the town beside it, which the server needs to place a short code.
+export function parsePlusCode(text) {
+  const s = String(text ?? '')
+  const m = s.match(PLUS_CODE)
+  if (!m) return null
+  const near = trimCommas(s.slice(m.index + m[0].length)) || trimCommas(s.slice(0, m.index))
+  return { code: m[0].toUpperCase(), near }
+}
+
 // Where the Maps button opens Google Maps: at the saved pin, else the typed address, else the Area.
 export function mapsPickHref({ location, address, area } = {}) {
   const query = location ? `${location.lat},${location.lng}` : address?.trim() || area?.trim()

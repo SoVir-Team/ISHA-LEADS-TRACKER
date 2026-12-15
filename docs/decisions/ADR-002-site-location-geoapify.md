@@ -37,3 +37,8 @@ Accepted
 - There is no Remove pin. Tapping Current location or Maps again replaces the pin, and the newest point is kept even if the address lookup fails.
 - Rejected: an embedded Google map (needs a billing account) and an embedded Geoapify map (free, but less local detail than Google Maps for finding a place from memory).
 - Only coordinates go to Geoapify, as before. Pasted text is parsed on the phone; nothing else is sent.
+
+## Update (2026-12-15): Plus Codes
+- Some Android phones show a place's address and Plus Code in Google Maps but no coordinates. The paste box now takes a Plus Code too.
+- A Plus Code is turned into coordinates by arithmetic (`backend/src/lib/plusCode.js`), no library. A short code (`8PJQ+MMQ Udupi`) needs a nearby point, so the **town name** is sent to Geoapify; this is the one thing besides coordinates that goes to it.
+- Rejected: geocoding a pasted address, which can land streets away.

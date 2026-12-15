@@ -17,6 +17,7 @@ export default function AddStaff() {
   const [resetFor, setResetFor] = useState(null) // staff member whose password is being reset
   const [newPassword, setNewPassword] = useState('')
   const [resetting, setResetting] = useState(false)
+  const [switching, setSwitching] = useState(null) // id whose "View all leads" switch is being saved
 
   const load = () => api('/users').then((d) => setUsers(d.users)).catch((e) => toast.error(e.message))
   useEffect(() => { load() }, [])
@@ -48,6 +49,20 @@ export default function AddStaff() {
       load()
     } catch (err) {
       toast.error(err.message)
+    }
+  }
+
+  async function toggleViewAll(u) {
+    setSwitching(u.id)
+    try {
+      const d = await api(`/users/${u.id}`, { method: 'PATCH', body: { canViewAll: !u.canViewAll } })
+      haptic(15)
+      toast.success(d.user.canViewAll ? `${u.name} can now view all leads` : `${u.name} now sees only their own leads`)
+      setUsers((list) => list.map((x) => (x.id === u.id ? d.user : x)))
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setSwitching(null)
     }
   }
 
@@ -96,7 +111,7 @@ export default function AddStaff() {
           </form>
         </section>
 
-        <section className="mt-8 lg:mt-0">
+        <section className="mt-8 min-w-0 lg:mt-0">
           <h2 className="mb-3 px-1 t-overline text-muted">Members</h2>
           {!users ? (
             <LeadListSkeleton rows={4} />
@@ -104,27 +119,40 @@ export default function AddStaff() {
             <ul className="group-list">
               {users.map((u) => {
                 const staff = u.role !== 'admin'
-                const Row = staff ? 'button' : 'div'
                 return (
-                  <li key={u.id}>
-                    <Row
-                      {...(staff ? { onClick: () => setManage(u), type: 'button' } : {})}
-                      className={`row-hover flex w-full items-center gap-3.5 px-4 py-3.5 text-left sm:px-5 ${staff ? 'active:bg-surface-2' : ''}`}
-                    >
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-display)] text-[0.9375rem] ${
-                        u.role === 'admin' ? 'bg-navy text-champagne ring-1 ring-[#c9a96c]/50' : u.isActive ? 'bg-surface-2 text-fg ring-1 ring-line' : 'bg-surface-2 text-faint'
-                      }`}>{initials(u.name)}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className={`truncate t-headline ${u.isActive ? '' : 'text-faint line-through'}`}>{u.name}</span>
-                          {u.role === 'admin' && <span className="rounded-md bg-gold-soft px-1.5 py-0.5 t-overline text-gold-strong">Admin</span>}
-                          {!u.isActive && <span className="rounded-md bg-bad-soft px-1.5 py-0.5 t-overline text-bad">Off</span>}
-                        </span>
-                        <span className="block truncate text-sm text-muted">{u.email}</span>
-                        <span className="block t-caption text-faint">Since {formatDate(u.createdAt)}</span>
+                  // Tapping the row opens its options; the switch sits above that button.
+                  // On phones the switch drops to its own line, so names and emails aren't squeezed.
+                  <li key={u.id} className="row-hover relative flex flex-wrap items-center gap-x-3.5 px-4 py-3.5 sm:flex-nowrap sm:px-5">
+                    {staff && (
+                      <button type="button" onClick={() => setManage(u)} aria-label={`Options for ${u.name}`} className="absolute inset-0 active:bg-fg/5" />
+                    )}
+                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-[family-name:var(--font-display)] text-[0.9375rem] ${
+                      u.role === 'admin' ? 'bg-navy text-champagne ring-1 ring-[#c9a96c]/50' : u.isActive ? 'bg-surface-2 text-fg ring-1 ring-line' : 'bg-surface-2 text-faint'
+                    }`}>{initials(u.name)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className={`truncate t-headline ${u.isActive ? '' : 'text-faint line-through'}`}>{u.name}</span>
+                        {u.role === 'admin' && <span className="rounded-md bg-gold-soft px-1.5 py-0.5 t-overline text-gold-strong">Admin</span>}
+                        {!u.isActive && <span className="rounded-md bg-bad-soft px-1.5 py-0.5 t-overline text-bad">Off</span>}
                       </span>
-                      {staff && <Icon name="moreV" className="h-5 w-5 shrink-0 text-faint" />}
-                    </Row>
+                      <span className="block truncate text-sm text-muted">{u.email}</span>
+                      <span className="block t-caption text-faint">Since {formatDate(u.createdAt)}</span>
+                    </span>
+                    {staff && (
+                      <>
+                        <span className="order-last mt-1 w-full pl-[3.625rem] sm:order-none sm:mt-0 sm:w-auto sm:pl-0">
+                          <button type="button" role="switch" aria-checked={Boolean(u.canViewAll)} aria-label={`${u.name} can view all leads`}
+                            onClick={() => toggleViewAll(u)} disabled={switching === u.id}
+                            className="relative flex min-h-11 items-center gap-2.5 disabled:opacity-60">
+                            <span className={`relative h-6 w-11 shrink-0 rounded-full ring-1 transition-colors duration-200 ${u.canViewAll ? 'bg-gold ring-gold' : 'bg-surface-2 ring-line'}`} aria-hidden="true">
+                              <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none ${u.canViewAll ? 'translate-x-5' : ''}`} />
+                            </span>
+                            <span className="text-sm whitespace-nowrap text-muted">View all leads</span>
+                          </button>
+                        </span>
+                        <Icon name="moreV" className="h-5 w-5 shrink-0 text-faint" />
+                      </>
+                    )}
                   </li>
                 )
               })}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getCurrentPosition, locationErrorMessage, mapsHref, mapsPickHref, parseCoordinates, toPosition } from './location.js'
+import { getCurrentPosition, locationErrorMessage, mapsHref, mapsPickHref, parseCoordinates, parsePlusCode, toPosition } from './location.js'
 
 test('each location error gets a plain message', () => {
   assert.equal(locationErrorMessage({ code: 1 }), 'Location is blocked. Allow it in your browser settings, or type the address.')
@@ -73,4 +73,12 @@ test('mapsPickHref starts Google Maps at the pin, else the address, else the are
   assert.equal(mapsPickHref({ location: null, address: '  ', area: 'Manoor' }), `${base}Manoor`)
   assert.equal(mapsPickHref({ location: null, address: '', area: '' }), 'https://www.google.com/maps')
   assert.equal(mapsPickHref({}), 'https://www.google.com/maps')
+})
+
+test('a Plus Code copied from Google Maps is picked out, with the town beside it', () => {
+  assert.deepEqual(parsePlusCode('8PJQ+MMQ Udupi, Karnataka'), { code: '8PJQ+MMQ', near: 'Udupi, Karnataka' })
+  assert.deepEqual(parsePlusCode(' 8pjq+mmq, Udupi '), { code: '8PJQ+MMQ', near: 'Udupi' })
+  assert.deepEqual(parsePlusCode('Nazir Manzil, 8PJQ+MM Brahmagiri, Udupi 576101'), { code: '8PJQ+MM', near: 'Brahmagiri, Udupi 576101' })
+  assert.deepEqual(parsePlusCode('7J5P8PJQ+MMQ'), { code: '7J5P8PJQ+MMQ', near: '' })
+  for (const not of ['', 'Brahmagiri, Udupi', '13.6251, 74.6903', '+91 98765 43210', '8PJQ+M']) assert.equal(parsePlusCode(not), null, not)
 })

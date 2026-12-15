@@ -131,3 +131,34 @@ test('lookups sent all at once still stop at the limit', async () => {
   assert.equal(results.filter((r) => r.status === 200).length, 20);
   assert.equal(results.filter((r) => r.status === 429).length, 10);
 });
+
+test('a short Plus Code is placed using the town that came with it, and only the town is sent', async () => {
+  const sent = [];
+  geo = (url) => { sent.push(new URL(url)); return Response.json({ results: [{ lat: 13.3409, lon: 74.7421 }] }); };
+  const r = await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '8PJQ+MMQ', near: 'Udupi, Karnataka' })}`);
+  assert.equal(r.status, 200);
+  assert.ok(Math.abs(r.body.lat - 13.3317) < 0.0001 && Math.abs(r.body.lng - 74.7392) < 0.0001, JSON.stringify(r.body));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].pathname, '/v1/geocode/search');
+  assert.equal(sent[0].searchParams.get('text'), 'Udupi, Karnataka');
+});
+
+test('a full Plus Code needs no town and no lookup', async () => {
+  geo = () => assert.fail('Geoapify was called');
+  const r = await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '7J5P8PJQ+MMQ' })}`);
+  assert.equal(r.status, 200);
+  assert.ok(Math.abs(r.body.lat - 13.3317) < 0.0001);
+});
+
+test('a plus sign that arrives as a space is still read', async () => {
+  const r = await lookup('ravi', '/plus-code?code=7J5P8PJQ+MMQ'); // an unencoded "+" means a space
+  assert.equal(r.status, 200);
+});
+
+test('Plus Code mistakes get a plain message', async () => {
+  geo = () => Response.json({ results: [] });
+  assert.equal((await lookup('ravi', '/plus-code?code=hello')).status, 400);
+  assert.equal((await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '8PJQ+MMQ' })}`)).status, 400);
+  assert.equal((await lookup('ravi', `/plus-code?${new URLSearchParams({ code: '8PJQ+MMQ', near: 'Nowhere at all' })}`)).status, 404);
+  assert.equal((await lookup(null, '/plus-code?code=7J5P8PJQ%2BMMQ')).status, 401);
+});

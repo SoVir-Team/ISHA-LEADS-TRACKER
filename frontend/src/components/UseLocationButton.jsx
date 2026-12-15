@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { api } from '@/lib/api'
-import { getCurrentPosition, locationErrorMessage, parseCoordinates, toPosition } from '@/lib/location'
+import { getCurrentPosition, locationErrorMessage, parseCoordinates, parsePlusCode, toPosition } from '@/lib/location'
 import Icon from './Icon'
 
 const LABELS = { idle: 'Current location', locating: 'Locating…', looking: 'Finding address…' }
 const PASTE_ERRORS = {
-  'share-link': "That's a share link. In Maps, tap the numbers instead and copy those.",
-  other: "That isn't a location. In Maps, long-press the place and tap the numbers to copy them.",
+  'share-link': "That's a share link. In Maps, copy the numbers or the Plus Code instead.",
+  other: "That isn't a location. In Maps, long-press the spot, then copy the numbers or the Plus Code.",
 }
 
 const Spinner = () => (
@@ -57,6 +57,20 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
     }
   }
 
+  // A Plus Code is turned into numbers by the server first. Throws if it can't be placed.
+  async function lookupPlusCode(plus) {
+    setSource('paste')
+    setStep('looking')
+    let point
+    try {
+      point = await api(`/address/plus-code?${new URLSearchParams(plus)}`)
+    } catch (err) {
+      setStep('idle')
+      throw err
+    }
+    await lookup({ ...point, accuracy: 0 }, 'paste')
+  }
+
   async function locate() {
     setSource('gps')
     setStep('locating')
@@ -94,7 +108,7 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
       </div>
       {pasteOpen && (
         <PasteFromMaps busy={busy} looking={busy && source === 'paste'} onClose={() => setPasteOpen(false)}
-          onPoint={(point) => lookup({ ...point, accuracy: 0 }, 'paste')} />
+          onPoint={(point) => lookup({ ...point, accuracy: 0 }, 'paste')} onPlusCode={lookupPlusCode} />
       )}
       <p className="mt-1.5 text-center text-xs text-faint">
         Address lookup by{' '}
@@ -106,7 +120,7 @@ export default function UseLocationButton({ onFound, mapsHref, onOpenMaps }) {
 
 // Where staff paste the point copied in Google Maps. Typing works too (used on Enter or the button).
 // A wrong paste keeps the row open with a message, so they can try again straight away.
-function PasteFromMaps({ busy, looking, onPoint, onClose }) {
+function PasteFromMaps({ busy, looking, onPoint, onPlusCode, onClose }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [hint, setHint] = useState(false)
@@ -115,9 +129,14 @@ function PasteFromMaps({ busy, looking, onPoint, onClose }) {
   async function use(value) {
     if (!value.trim()) return
     const found = parseCoordinates(value)
-    if (!found || found.error) return setError(PASTE_ERRORS[found?.error] || PASTE_ERRORS.other)
+    const plus = !found && parsePlusCode(value)
+    if (!plus && (!found || found.error)) return setError(PASTE_ERRORS[found?.error] || PASTE_ERRORS.other)
     setError('')
-    await onPoint(found)
+    if (plus) {
+      try { await onPlusCode(plus) } catch (err) { return setError(err.message) }
+    } else {
+      await onPoint(found)
+    }
     setText('')
     onClose()
   }
@@ -138,7 +157,7 @@ function PasteFromMaps({ busy, looking, onPoint, onClose }) {
   return (
     <div className="mt-2 rounded-2xl bg-surface-2 p-3 ring-1 ring-line">
       <p className="text-xs text-muted">
-        In Google Maps, long-press the place, then tap the numbers (like 13.6251, 74.6903) to copy them. Come back and paste here.
+        In Google Maps, long-press the exact spot. Copy the numbers (like 13.6251, 74.6903) or the Plus Code (like 8PJQ+MMQ Udupi), then paste here.
       </p>
       <div className="mt-2 flex gap-2">
         <label htmlFor="maps-paste" className="sr-only">Location copied from Google Maps</label>

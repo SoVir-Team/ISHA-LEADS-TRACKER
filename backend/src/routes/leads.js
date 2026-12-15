@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import ExportLog, { EXPORT_MAX, EXPORT_WINDOW_MS, EXPORTS_PER_WINDOW } from '../models/ExportLog.js';
 import { requireRole } from '../middleware/auth.js';
 import { deletePhotos, isOurPhoto } from '../cloudinary.js';
-import { areaFilter, canDelete, canRestore, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
+import { areaFilter, canDelete, canRestore, canView, canViewAll, NOT_ALLOWED_TO_VIEW, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
 import { canonicalArea } from '../lib/canonicalArea.js';
 import { withPhoneLock } from '../lib/phoneLock.js';
 
@@ -56,13 +56,17 @@ function readLocation(value) {
   return { lat: value.lat, lng: value.lng };
 }
 
+// For anything that shows the whole team's leads.
+const requireViewAll = (req, res, next) => (canViewAll(req.user) ? next() : res.status(403).json({ message: NOT_ALLOWED_TO_VIEW }));
+
 // One phone number, one live lead. Leads in the Bin don't count.
-async function duplicateOf(phone, exceptId) {
+// Everyone is told who added it, so two people don't visit one client; the link only goes to those who may open it.
+async function duplicateOf(phone, user, exceptId) {
   const other = await Lead.findOne(live({ phone, ...(exceptId && { _id: { $ne: exceptId } }) }))
     .select('_id createdBy').populate('createdBy', 'name').lean();
   return other && {
     message: `A lead with this phone number already exists (added by ${other.createdBy?.name || 'someone'})`,
-    existingId: other._id,
+    ...(canView(other, user) && { existingId: other._id }),
   };
 }
 
@@ -130,8 +134,8 @@ router.get('/mine', async (req, res) => res.json(await paginate(mineFilter(req.u
 
 router.get('/mine/stats', async (req, res) => res.json(await stats({ createdBy: req.user._id })));
 
-// The whole team's numbers (everyone can see them).
-router.get('/stats', async (req, res) => res.json(await stats({})));
+// The whole team's numbers.
+router.get('/stats', requireViewAll, async (req, res) => res.json(await stats({})));
 
 // Areas with how many leads each, across the whole team (or only mine with ?mine=1).
 // Feeds the Area suggestions in the form and the Area filters.
@@ -142,7 +146,9 @@ router.get('/areas', async (req, res) => {
     { $group: { _id: { $ifNull: ['$area', ''] }, count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
   ]);
-  res.json({ areas: rows.map((r) => ({ area: r._id, count: r.count })) });
+  // Without permission the form still suggests the team's area names, but not how many leads each has.
+  const counts = req.query.mine === '1' || canViewAll(req.user);
+  res.json({ areas: rows.map((r) => ({ area: r._id, ...(counts && { count: r.count }) })) });
 });
 
 // Permanently remove leads that have been in the Bin longer than 30 days, with their photos.
@@ -167,13 +173,13 @@ router.get('/bin', requireRole('admin'), async (req, res) => {
 });
 
 // Team members' names (no emails), for the "Added by" filter.
-router.get('/staff', async (req, res) => {
+router.get('/staff', requireViewAll, async (req, res) => {
   const users = await User.find().sort({ name: 1 }).select('name').lean();
   res.json({ staff: users.map((u) => ({ id: String(u._id), name: u.name })) });
 });
 
-// All Leads (everyone): search + filter by staff, status and date range.
-router.get('/', async (req, res) => res.json(await paginate(allFilter(req.query), req.query.page)));
+// All Leads (admin, and staff the admin allows): search + filter by staff, status and date range.
+router.get('/', requireViewAll, async (req, res) => res.json(await paginate(allFilter(req.query), req.query.page)));
 
 const EXPORT_FILTERS = { mine: ['search', 'status', 'area'], all: ['search', 'staff', 'status', 'area', 'from', 'to'] };
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -184,6 +190,8 @@ router.post('/export', async (req, res) => {
   const { scope, format } = req.body ?? {};
   if (!Object.hasOwn(EXPORT_FILTERS, scope)) return res.status(400).json({ message: 'Invalid export' });
   if (format !== 'xlsx' && format !== 'pdf') return res.status(400).json({ message: 'Invalid export' });
+  // Staff take only their own leads out of the app, even when allowed to view everyone's.
+  if (scope === 'all' && req.user.role !== 'admin') return res.status(403).json({ message: "Only the admin can export the whole team's leads" });
   // Only plain text goes on, so nothing in the body can become a database operator.
   const filters = {};
   for (const key of EXPORT_FILTERS[scope]) {
@@ -228,6 +236,7 @@ router.get('/:id', async (req, res) => {
   if (!lead) return res.status(404).json({ message: 'Lead not found' });
   // Only the admin can open a lead that is in the Bin (read-only).
   if (lead.deletedAt && req.user.role !== 'admin') return res.status(404).json({ message: 'Lead not found' });
+  if (!canView(lead, req.user)) return res.status(403).json({ message: NOT_ALLOWED_TO_VIEW });
   const deleted = Boolean(lead.deletedAt);
   const owns = !deleted && canDelete(lead, req.user);
   res.json({ lead, canEdit: owns, canDelete: owns, canRemovePhotos: owns });
@@ -238,7 +247,7 @@ router.post('/', async (req, res) => {
   if (error) return res.status(400).json({ message: error });
   data.area = await canonicalArea(data.area);
   await withPhoneLock(data.phone, async () => {
-    const dup = await duplicateOf(data.phone);
+    const dup = await duplicateOf(data.phone, req.user);
     if (dup) return res.status(409).json(dup);
     const lead = await Lead.create({ ...data, createdBy: req.user._id });
     res.status(201).json({ lead });
@@ -263,7 +272,7 @@ router.put('/:id', async (req, res) => {
   data.photos = data.photos.map((p) => stored.get(p.publicId) ?? p);
   const changedPhone = data.phone !== lead.phone;
   await withPhoneLock(data.phone, async () => {
-    const dup = changedPhone && (await duplicateOf(data.phone, lead._id));
+    const dup = changedPhone && (await duplicateOf(data.phone, req.user, lead._id));
     if (dup) return res.status(409).json(dup);
     Object.assign(lead, data);
     lead.updatedBy = req.user._id;
@@ -294,7 +303,7 @@ router.post('/:id/restore', async (req, res) => {
   if (!lead) return res.status(404).json({ message: 'Lead not found in the Bin' });
   if (!canRestore(lead, req.user)) return res.status(403).json({ message: 'Too late to undo. Ask the admin to restore it from the Bin.' });
   await withPhoneLock(lead.phone, async () => {
-    const dup = await duplicateOf(lead.phone, lead._id);
+    const dup = await duplicateOf(lead.phone, req.user, lead._id);
     if (dup) return res.status(409).json(dup);
     lead.deletedAt = null;
     lead.deletedBy = null;

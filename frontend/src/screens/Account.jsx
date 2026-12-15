@@ -91,7 +91,7 @@ export default function Account() {
       <div className="group-list">
         <Item icon="bell" label="Reminders" detail="Notes your phone will remind you about" to="/reminders" />
         <Item icon="whatsapp" label="WhatsApp messages" detail="Saved messages you send to clients" onClick={() => setMessages(true)} />
-        <Item icon="stack" label="All leads" detail="Everything the team has collected" to="/leads/all" />
+        <Item icon="stack" label="All leads" detail={user.role === 'admin' || user.canViewAll ? 'Everything the team has collected' : 'Needs permission from the admin'} to="/leads/all" />
       </div>
 
       {user.role === 'admin' && (

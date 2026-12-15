@@ -57,7 +57,7 @@ export default function AllLeads() {
 
   const query = new URLSearchParams()
   for (const k of [...FILTER_KEYS, 'page']) if (params.get(k)) query.set(k, params.get(k))
-  const { data, error, loading } = useLeads(`/leads?${query}`)
+  const { data, error, loading, denied } = useLeads(`/leads?${query}`)
 
   const staff = params.get('staff'), status = params.get('status'), area = params.get('area'), from = params.get('from'), to = params.get('to')
   const staffName = staffList.find((s) => s.id === staff)?.name
@@ -120,6 +120,22 @@ export default function AllLeads() {
     </div>
   )
 
+  // The server decides; the remembered account only chooses what to draw while waiting for it.
+  if (denied || (!data && user.role !== 'admin' && !user.canViewAll)) {
+    return (
+      <div>
+        <PageHeader title="All Leads" back="/" />
+        {denied ? (
+          <EmptyState icon="lock" title="You are not authorised to view other staff's leads" text="Contact admin for permission." />
+        ) : error ? (
+          <p className="card p-6 text-center font-semibold text-bad">{error}</p>
+        ) : (
+          <LeadListSkeleton />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div>
       <PageHeader
@@ -128,12 +144,14 @@ export default function AllLeads() {
         back="/"
         actions={
           <>
-            <ExportSheet scope="all" total={loading || error ? 0 : data?.total}
-              filters={{ ...Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])), ...(staff && staffName && { staffName }) }} />
             {user.role === 'admin' && (
-              <Link to="/admin/bin" className="icon-btn bg-surface ring-1 ring-line" aria-label="Bin: deleted leads" title="Bin">
-                <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
-              </Link>
+              <>
+                <ExportSheet scope="all" total={loading || error ? 0 : data?.total}
+                  filters={{ ...Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)])), ...(staff && staffName && { staffName }) }} />
+                <Link to="/admin/bin" className="icon-btn bg-surface ring-1 ring-line" aria-label="Bin: deleted leads" title="Bin">
+                  <Icon name="trash" className="h-[1.125rem] w-[1.125rem]" />
+                </Link>
+              </>
             )}
           </>
         }

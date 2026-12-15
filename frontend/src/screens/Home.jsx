@@ -89,12 +89,13 @@ export default function Home() {
   const isAdmin = user.role === 'admin'
   const [mine, setMine] = useState(null)
   const [team, setTeam] = useState(null)
+  const [teamDenied, setTeamDenied] = useState(false)
   const [areas, setAreas] = useState([])
   const recent = useLeads('/leads/mine?page=1')
 
   useEffect(() => {
     api('/leads/mine/stats').then(setMine).catch(() => {})
-    api('/leads/stats').then(setTeam).catch(() => {})
+    api('/leads/stats').then(setTeam).catch((e) => setTeamDenied(e.status === 403))
     if (isAdmin) {
       api('/leads/areas').then((d) => setAreas(d.areas)).catch(() => {})
     }
@@ -133,7 +134,8 @@ export default function Home() {
       <UpcomingReminders />
 
       <Stats title={isAdmin ? 'Your leads' : 'Your numbers'} data={mine} link="/leads/mine" />
-      <Stats title="Whole team" data={team} link="/leads/all" />
+      {/* Only for those allowed to see everyone's leads */}
+      {!teamDenied && (team || isAdmin || user.canViewAll) && <Stats title="Whole team" data={team} link="/leads/all" />}
       {isAdmin && <TopAreas areas={areas} />}
 
       <div className={`mt-3 grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-3 lg:hidden`}>

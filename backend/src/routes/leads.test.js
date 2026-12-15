@@ -34,8 +34,8 @@ before(async () => {
   await connectDB();
   [admin, ravi, priya] = await User.create([
     { name: 'Boss', email: 'boss@t.local', passwordHash: 'x', role: 'admin' },
-    { name: 'Ravi', email: 'ravi@t.local', passwordHash: 'x', role: 'staff' },
-    { name: 'Priya', email: 'priya@t.local', passwordHash: 'x', role: 'staff' },
+    { name: 'Ravi', email: 'ravi@t.local', passwordHash: 'x', role: 'staff', canViewAll: true },
+    { name: 'Priya', email: 'priya@t.local', passwordHash: 'x', role: 'staff', canViewAll: true },
   ]);
   for (const [k, u] of Object.entries({ admin, ravi, priya })) tokens[k] = signToken(u);
   server = app.listen(0);
@@ -70,7 +70,7 @@ test('All Leads filters by area, including leads with no area', async () => {
   assert.ok(none.body.items.every((l) => !l.area));
 });
 
-test('areas list: everyone sees the whole team\'s counts', async () => {
+test('areas list: staff with permission see the whole team\'s counts', async () => {
   const mine = await call('ravi', 'GET', '/leads/areas');
   const all = await call('admin', 'GET', '/leads/areas');
   assert.equal(mine.status, 200);
@@ -100,7 +100,7 @@ test('staff can delete their own lead, not someone else\'s', async () => {
   assert.equal(detail.body.canEdit, false);
 });
 
-test('staff see the whole team\'s list and stats', async () => {
+test('staff with permission see the whole team\'s list and stats', async () => {
   await call('priya', 'POST', '/leads', lead({ ownerName: 'Team Visible' }));
   const list = await call('ravi', 'GET', '/leads?search=Team Visible');
   assert.equal(list.status, 200);
@@ -112,7 +112,7 @@ test('staff see the whole team\'s list and stats', async () => {
   assert.equal(mine.body.total, all.body.total);
 });
 
-test('staff can read a colleague\'s lead but not edit it', async () => {
+test('staff with permission can read a colleague\'s lead but not edit it', async () => {
   const l = (await call('priya', 'POST', '/leads', lead())).body.lead;
   const detail = await call('ravi', 'GET', `/leads/${l._id}`);
   assert.equal(detail.status, 200);

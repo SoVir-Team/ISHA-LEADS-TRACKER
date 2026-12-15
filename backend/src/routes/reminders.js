@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import Reminder, { NOTE_MAX } from '../models/Reminder.js';
 import Lead from '../models/Lead.js';
+import { canView } from '../lib/leadRules.js';
 
 const router = Router(); // every query is limited to req.user
 export const MAX_WAITING = 100;
@@ -9,7 +10,13 @@ const YEAR_MS = 366 * 24 * 60 * 60 * 1000;
 const PAST_SHOWN = 50;
 
 const notFound = (res) => res.status(404).json({ message: 'Reminder not found' });
-const withLead = { path: 'lead', select: 'ownerName deletedAt' };
+const withLead = { path: 'lead', select: 'ownerName deletedAt createdBy' };
+// A colleague's client is left off once the person may no longer open that lead; their own note stays.
+const hideLead = (user) => (r) => {
+  if (!r.lead) return r;
+  const { createdBy, ...lead } = r.lead;
+  return { ...r, lead: canView({ createdBy }, user) ? lead : null };
+};
 
 function readNote(value) {
   const note = String(value ?? '').trim();
@@ -33,7 +40,7 @@ router.get('/', async (req, res) => {
     Reminder.find({ ...mine, $or: [{ done: true }, { sentAt: { $ne: null } }] })
       .sort({ dueAt: -1 }).limit(PAST_SHOWN).populate(withLead).lean(),
   ]);
-  res.json({ upcoming, past });
+  res.json({ upcoming: upcoming.map(hideLead(req.user)), past: past.map(hideLead(req.user)) });
 });
 
 router.post('/', async (req, res) => {
@@ -44,8 +51,8 @@ router.post('/', async (req, res) => {
 
   let lead = null;
   if (req.body?.leadId) {
-    if (mongoose.isValidObjectId(req.body.leadId)) lead = await Lead.findOne({ _id: req.body.leadId, deletedAt: null }).select('_id').lean();
-    if (!lead) return res.status(404).json({ message: 'Lead not found' });
+    if (mongoose.isValidObjectId(req.body.leadId)) lead = await Lead.findOne({ _id: req.body.leadId, deletedAt: null }).select('_id createdBy').lean();
+    if (!lead || !canView(lead, req.user)) return res.status(404).json({ message: 'Lead not found' });
   }
   if ((await Reminder.countDocuments({ user: req.user._id, done: false, sentAt: null })) >= MAX_WAITING) {
     return res.status(400).json({ message: `You already have ${MAX_WAITING} reminders waiting. Delete some first.` });

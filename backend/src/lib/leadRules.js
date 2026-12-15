@@ -29,6 +29,10 @@ export const isOwner = (lead, user) => idOf(lead.createdBy) === idOf(user._id);
 
 export const canDelete = (lead, user) => user.role === 'admin' || isOwner(lead, user);
 
+export const canViewAll = (user) => user.role === 'admin' || user.canViewAll === true;
+export const canView = (lead, user) => canViewAll(user) || isOwner(lead, user);
+export const NOT_ALLOWED_TO_VIEW = "You are not authorised to view other staff's leads. Contact admin for permission.";
+
 export function canRestore(lead, user, now = new Date()) {
   if (!lead.deletedAt) return false;
   if (user.role === 'admin') return true;

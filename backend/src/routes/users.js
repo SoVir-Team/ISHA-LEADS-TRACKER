@@ -31,6 +31,7 @@ router.patch('/:id', async (req, res) => {
   if (!user) return res.status(404).json({ message: 'User not found' });
   if (user.role === 'admin') return res.status(400).json({ message: 'Admin accounts cannot be changed here' });
   if (typeof req.body?.isActive === 'boolean') user.isActive = req.body.isActive;
+  if (typeof req.body?.canViewAll === 'boolean') user.canViewAll = req.body.canViewAll;
   if (req.body?.password !== undefined) {
     const password = String(req.body.password);
     if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });

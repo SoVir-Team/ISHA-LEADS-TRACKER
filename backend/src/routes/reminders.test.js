@@ -49,7 +49,7 @@ before(async () => {
   await connectDB();
   [admin, ravi, priya] = await User.create([
     { name: 'Boss', email: 'boss@t.local', passwordHash: 'x', role: 'admin' },
-    { name: 'Ravi', email: 'ravi@t.local', passwordHash: 'x', role: 'staff' },
+    { name: 'Ravi', email: 'ravi@t.local', passwordHash: 'x', role: 'staff', canViewAll: true },
     { name: 'Priya', email: 'priya@t.local', passwordHash: 'x', role: 'staff' },
   ]);
   for (const [k, u] of Object.entries({ admin, ravi, priya })) tokens[k] = signToken(u);
