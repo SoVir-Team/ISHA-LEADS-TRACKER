@@ -8,6 +8,7 @@ import { deletePhotos, isOurPhoto } from '../cloudinary.js';
 import { areaFilter, canDelete, canRestore, canView, canViewAll, NOT_ALLOWED_TO_VIEW, normalizeArea, purgeCutoff, UNDO_MS } from '../lib/leadRules.js';
 import { canonicalArea } from '../lib/canonicalArea.js';
 import { withPhoneLock } from '../lib/phoneLock.js';
+import { createdBetween, exportRangeError } from '../lib/dateRange.js';
 
 const router = Router();
 const PAGE_SIZE = 20;
@@ -99,19 +100,14 @@ function statusFilter(status) {
 }
 
 // The filters behind My Leads and All Leads. Export uses the same two, so a file matches the screen.
-function mineFilter(user, { search, status, area }) {
-  return { createdBy: user._id, ...searchFilter(search), ...statusFilter(status), ...areaFilter(area) };
+function mineFilter(user, { search, status, area, from, to }) {
+  return { createdBy: user._id, ...createdBetween(from, to), ...searchFilter(search), ...statusFilter(status), ...areaFilter(area) };
 }
 
 function allFilter({ search, staff, status, area, from, to }) {
   const filter = {};
   if (staff && mongoose.isValidObjectId(staff)) filter.createdBy = staff;
-  if (from || to) {
-    filter.createdAt = {};
-    if (from) filter.createdAt.$gte = new Date(`${from}T00:00:00+05:30`);
-    if (to) filter.createdAt.$lte = new Date(`${to}T23:59:59.999+05:30`);
-  }
-  return Object.assign(filter, statusFilter(status), areaFilter(area), searchFilter(search));
+  return Object.assign(filter, createdBetween(from, to), statusFilter(status), areaFilter(area), searchFilter(search));
 }
 
 // Counts for the Home dashboard: total, last 7 days, and per status.
@@ -181,8 +177,7 @@ router.get('/staff', requireViewAll, async (req, res) => {
 // All Leads (admin, and staff the admin allows): search + filter by staff, status and date range.
 router.get('/', requireViewAll, async (req, res) => res.json(await paginate(allFilter(req.query), req.query.page)));
 
-const EXPORT_FILTERS = { mine: ['search', 'status', 'area'], all: ['search', 'staff', 'status', 'area', 'from', 'to'] };
-const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+const EXPORT_FILTERS = { mine: ['search', 'status', 'area', 'from', 'to'], all: ['search', 'staff', 'status', 'area', 'from', 'to'] };
 
 // Every lead matching the screen's filters, for an Excel or PDF file. A POST, because it
 // records who took the data (see ExportLog).
@@ -198,7 +193,8 @@ router.post('/export', async (req, res) => {
     const value = req.body[key];
     if (typeof value === 'string' && value.trim()) filters[key] = value.trim().slice(0, 100);
   }
-  if ([filters.from, filters.to].some((day) => day && !isDay(day))) return res.status(400).json({ message: 'Invalid date' });
+  const rangeError = exportRangeError(req.user.role, filters);
+  if (rangeError) return res.status(400).json({ message: rangeError });
 
   const match = live(scope === 'mine' ? mineFilter(req.user, filters) : allFilter(filters));
   const total = await Lead.countDocuments(match);

@@ -26,6 +26,8 @@ async function call(who, method, path, body) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 const exportAs = (who, body) => call(who, 'POST', '/leads/export', { format: 'xlsx', scope: 'all', ...body });
+// Staff must choose dates (at most 31 days) to export their own leads.
+const DEC = { from: '2026-12-01', to: '2026-12-31' };
 const names = (r) => r.body.items.map((l) => l.ownerName).sort();
 
 let nextPhone = 9100000001;
@@ -76,8 +78,8 @@ test('all exports every live lead, newest first, without Bin leads or staff emai
 });
 
 test('mine is only your own leads, whatever staff value is sent', async () => {
-  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine' })), ['Asha', 'Bhat']);
-  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine', staff: String(priya._id) })), ['Asha', 'Bhat']);
+  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine', ...DEC })), ['Asha', 'Bhat']);
+  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine', ...DEC, staff: String(priya._id) })), ['Asha', 'Bhat']);
 });
 
 test('export returns the same leads as the list for each filter, alone and combined', async () => {
@@ -98,8 +100,8 @@ test('export returns the same leads as the list for each filter, alone and combi
     const list = await call('admin', 'GET', `/leads?${new URLSearchParams(filters)}`);
     assert.deepEqual(names(await exportAs('admin', filters)), names(list), JSON.stringify(raw));
   }
-  const mineList = await call('ravi', 'GET', '/leads/mine?status=Follow-up&area=Kundapura&search=beach');
-  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine', status: 'Follow-up', area: 'Kundapura', search: 'beach' })), names(mineList));
+  const mineList = await call('ravi', 'GET', '/leads/mine?status=Follow-up&area=Kundapura&search=beach&from=2026-12-01&to=2026-12-31');
+  assert.deepEqual(names(await exportAs('ravi', { scope: 'mine', ...DEC, status: 'Follow-up', area: 'Kundapura', search: 'beach' })), names(mineList));
 });
 
 test('bad input is refused, and query objects never reach the database', async () => {
@@ -138,14 +140,14 @@ test('the record names the staff member an export was filtered by, never a name 
 
 test(`more than ${10} exports in the window is refused`, async () => {
   assert.equal(EXPORTS_PER_WINDOW, 10);
-  for (let i = 0; i < EXPORTS_PER_WINDOW; i++) assert.equal((await exportAs('ravi', { scope: 'mine' })).status, 200);
-  assert.equal((await exportAs('ravi', { scope: 'mine' })).status, 429);
-  assert.equal((await exportAs('priya', { scope: 'mine' })).status, 200);
+  for (let i = 0; i < EXPORTS_PER_WINDOW; i++) assert.equal((await exportAs('ravi', { scope: 'mine', ...DEC })).status, 200);
+  assert.equal((await exportAs('ravi', { scope: 'mine', ...DEC })).status, 429);
+  assert.equal((await exportAs('priya', { scope: 'mine', ...DEC })).status, 200);
   assert.equal(await ExportLog.countDocuments({ user: ravi._id }), EXPORTS_PER_WINDOW);
 });
 
 test('requests sent all at once cannot slip past the limit', async () => {
-  const results = await Promise.all(Array.from({ length: 16 }, () => exportAs('ravi', { scope: 'mine' })));
+  const results = await Promise.all(Array.from({ length: 16 }, () => exportAs('ravi', { scope: 'mine', ...DEC })));
   assert.equal(results.filter((r) => r.status === 200).length, EXPORTS_PER_WINDOW);
   assert.equal(await ExportLog.countDocuments({ user: ravi._id }), EXPORTS_PER_WINDOW);
 });

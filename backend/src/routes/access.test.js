@@ -108,7 +108,7 @@ test("permission to view is not permission to change or export other people's le
   assert.equal((await call('ravi', 'DELETE', `/leads/${theirs._id}`)).status, 403);
   const all = await call('ravi', 'POST', '/leads/export', { scope: 'all', format: 'xlsx' });
   assert.equal(all.status, 403);
-  const own = await call('ravi', 'POST', '/leads/export', { scope: 'mine', format: 'xlsx' });
+  const own = await call('ravi', 'POST', '/leads/export', { scope: 'mine', format: 'xlsx', from: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), to: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
   assert.deepEqual(own.body.items.map((l) => l.ownerName), ['Ravi Client']);
   assert.equal((await call('admin', 'POST', '/leads/export', { scope: 'all', format: 'xlsx' })).body.total, 2);
 });

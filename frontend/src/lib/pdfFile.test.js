@@ -46,3 +46,12 @@ test('even the longest possible lead stays on its page, and says there is more',
   assert.ok(lead.y + lead.height <= PAGE.bottom, `ends at ${lead.y + lead.height}`)
   assert.match(lead.remarks.at(-1), /more in the app/)
 })
+
+test('the table columns fill the page width exactly, and long cells wrap inside their column', async () => {
+  const { COLUMNS } = await import('./pdfFile.js')
+  assert.equal(COLUMNS.reduce((sum, c) => sum + c.width, 0), PAGE.right - PAGE.left)
+  const [lead] = leads(layoutPages([{ area: 'Udupi', rows: [row(1, { address: 'x'.repeat(200), remarks: 'note' })] }], measure))
+  const addressWidth = COLUMNS.find((c) => c.key === 'address').width - 16
+  for (const line of lead.address) assert.ok(measure(line) <= addressWidth, line.length)
+  assert.deepEqual(lead.remarks.length, 1)
+})

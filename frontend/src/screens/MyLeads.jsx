@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from '@/lib/router'
 import toast from 'react-hot-toast'
-import { api, STATUSES } from '@/lib/api'
-import { isPicked } from '@/lib/statuses'
+import { api } from '@/lib/api'
 import { deleteLead } from '@/lib/deleteLead'
 import { namedFirst } from '@/lib/areaCache'
 import useLeads from '@/hooks/useLeads'
@@ -14,6 +13,7 @@ import Pagination from '@/components/Pagination'
 import PageHeader from '@/components/PageHeader'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import SearchField from '@/components/SearchField'
+import LeadFilters from '@/components/LeadFilters'
 import EmptyState from '@/components/EmptyState'
 import { LeadListSkeleton } from '@/components/Skeleton'
 import Icon from '@/components/Icon'
@@ -24,12 +24,16 @@ export default function MyLeads() {
   const search = params.get('search') || ''
   const status = params.get('status') || ''
   const area = params.get('area') || ''
+  const from = params.get('from') || ''
+  const to = params.get('to') || ''
   const [searchText, setSearchText] = useState(search)
 
   const query = new URLSearchParams({ page: String(page) })
   if (search) query.set('search', search)
   if (status) query.set('status', status)
   if (area) query.set('area', area)
+  if (from) query.set('from', from)
+  if (to) query.set('to', to)
   const { data, error, loading, reload } = useLeads(`/leads/mine?${query}`)
 
   const update = (changes) => {
@@ -72,9 +76,8 @@ export default function MyLeads() {
   useEffect(() => {
     api('/leads/areas?mine=1').then((d) => setAreas(namedFirst(d.areas))).catch(() => {})
   }, [data?.total])
-  const showAreas = areas.length > 1
 
-  const filtered = Boolean(search || status || area)
+  const filtered = Boolean(search || status || area || from || to)
 
   return (
     <div>
@@ -85,7 +88,8 @@ export default function MyLeads() {
         actions={
           <>
             <ExportSheet scope="mine" total={loading || error ? 0 : data?.total}
-              filters={{ ...(search && { search }), ...(status && { status }), ...(area && { area }) }} />
+              filters={{ ...(search && { search }), ...(status && { status }), ...(area && { area }), ...(from && { from }), ...(to && { to }) }}
+              onRange={update} />
             <Link to="/leads/new" className="icon-btn bg-surface ring-1 ring-line" aria-label="New lead">
               <Icon name="plus" className="h-5 w-5" />
             </Link>
@@ -95,25 +99,8 @@ export default function MyLeads() {
 
       <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-20 -mx-4 mb-4 space-y-3 bg-bg/85 px-4 pt-1 pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-12 lg:px-12">
         <SearchField value={searchText} onChange={setSearchText} label="Search my leads" />
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <button className="chip" aria-pressed={!status} onClick={() => update({ status: '' })}>All</button>
-          {STATUSES.map((s) => (
-            <button key={s} className="chip" aria-pressed={isPicked(status, s)} onClick={() => update({ status: status === s ? '' : s })}>{s}</button>
-          ))}
-        </div>
-        {showAreas && (
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Filter by area">
-            <span className="flex shrink-0 items-center gap-1.5 pr-1 t-overline text-muted"><Icon name="map" className="h-3.5 w-3.5" /> Area</span>
-            {areas.map((a) => {
-              const key = a.area || '__none'
-              return (
-                <button key={key} className="chip shrink-0" aria-pressed={area === key} onClick={() => update({ area: area === key ? '' : key })}>
-                  {a.area || 'No area'} <span className="text-faint">{a.count}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <LeadFilters status={status} area={area} from={from} to={to} areas={areas} update={update}
+          onClear={() => { setSearchText(''); setParams({}, { replace: true }) }} />
       </div>
 
       {error && <p className="card p-6 text-center font-semibold text-bad">{error}</p>}

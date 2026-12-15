@@ -254,12 +254,16 @@ flowchart LR
 
 **Export** on My Leads (and, for the admin, All Leads) makes a file of exactly the leads the filters show, every page of them (up to 1000).
 
+1. **Filter first.** My Leads and All Leads show one row of filter buttons under the search box: **Status**, **Date**, **Area** (and **Collected by** on All Leads). Each opens its choices only when tapped (a bottom sheet on a phone, a small menu on a laptop) and shows what is chosen, for example "Date: Last 7 days". **Clear** removes them all. Date is by the day the lead was added (Any time, Today, Last 7 days, Last 30 days, This month, Custom From/To).
+2. **Tap Export.** A check comes first, straight away: "Are you sure you want the data from 16 Nov 2026 to 15 Dec 2026?", with the number of leads and a **Change dates** link. Only after **Yes, continue** does the Excel / PDF choice appear.
+3. **Limits.** Staff who have chosen no dates get the **last 30 days** automatically. Staff can export at most **31 days** at a time (the server enforces it); a longer range offers "Use the latest 31 days". The admin can export any range, including all dates.
+
 | File | What's in it |
 |---|---|
 | **Excel** | S.No., owner, phone, area, address, status, remarks, date, collected by, links to the map and the lead |
-| **PDF** | An A4 call sheet grouped by area, with room for notes and tappable phone and map |
+| **PDF** | An A4 report: header (who, when, which filters, how many), a table per area with repeating column headings, tappable phone and map, and a footer with page numbers |
 
-- The file is made on the phone or computer; nothing is stored on the server. Then **Download**, or **Share** where the device can.
+- The file is made on the phone or computer; nothing is stored on the server. Then **Download**, or **Share** where the device can. If a device refuses to share the file, it is downloaded instead.
 - Each export is recorded (who, when, how many, which filters). Admins see this under **Account → Export history**. See `docs/decisions/ADR-003-lead-export.md`.
 - Text in the PDF can't be searched or copied, so that names in any script come out right. The Excel file has the text.
 
