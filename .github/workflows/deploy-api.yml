@@ -133,26 +133,30 @@ jobs:
         run: |
           line() {
             local value="${!1}"
+            # A secret pasted into GitHub often ends with a space or an Enter nobody can see.
+            value="${value#"${value%%[![:space:]]*}"}"
+            value="${value%"${value##*[![:space:]]}"}"
             if [ -z "$value" ]; then echo "::error::Secret $1 is missing" >&2; return 1; fi
             case "$value" in *"'"*|*$'\n'*) echo "::error::Secret $1 must not contain ' or a line break" >&2; return 1;; esac
             printf "%s='%s'\n" "$1" "$value"
           }
-          # Streamed straight to the server (readable by the deploy user only); never written here.
-          {
-            line MONGODB_URI
-            line JWT_SECRET
-            line CLOUDINARY_CLOUD_NAME
-            line CLOUDINARY_API_KEY
-            line CLOUDINARY_API_SECRET
-            line NETLIFY_SIGNATURE_SECRET
+          # Every value is checked before anything is sent, so one bad secret fails the deploy
+          # instead of leaving the server with half its settings. Kept in memory, never written here.
+          env_file="$(
+            line MONGODB_URI || exit 1
+            line JWT_SECRET || exit 1
+            line CLOUDINARY_CLOUD_NAME || exit 1
+            line CLOUDINARY_API_KEY || exit 1
+            line CLOUDINARY_API_SECRET || exit 1
+            line NETLIFY_SIGNATURE_SECRET || exit 1
             # Optional: without it the address lookup answers "not set up" and the rest works.
-            if [ -n "$GEOAPIFY_API_KEY" ]; then line GEOAPIFY_API_KEY; fi
+            if [ -n "$GEOAPIFY_API_KEY" ]; then line GEOAPIFY_API_KEY || exit 1; fi
             # Optional: without both, reminders are saved but no notifications are sent.
-            if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then line VAPID_PUBLIC_KEY; line VAPID_PRIVATE_KEY; fi
-            # Last, so that a bad value here can never leave out the secrets above.
+            if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then line VAPID_PUBLIC_KEY || exit 1; line VAPID_PRIVATE_KEY || exit 1; fi
             # Optional: lets the Cloudflare website's forwarder in, alongside Netlify.
-            if [ -n "$CLOUDFLARE_PROXY_SECRET" ]; then line CLOUDFLARE_PROXY_SECRET; fi
-          } | ssh api 'umask 077 && cat > ~/isha-leads/shared/app.env.new && mv ~/isha-leads/shared/app.env.new ~/isha-leads/shared/app.env'
+            if [ -n "$CLOUDFLARE_PROXY_SECRET" ]; then line CLOUDFLARE_PROXY_SECRET || exit 1; fi
+          )" || exit 1
+          printf '%s\n' "$env_file" | ssh api 'umask 077 && cat > ~/isha-leads/shared/app.env.new && mv ~/isha-leads/shared/app.env.new ~/isha-leads/shared/app.env'
 
       - name: Switch to the new release
         run: ssh api "bash ~/isha-leads/releases/$TAG/deploy/deploy.sh $TAG"
