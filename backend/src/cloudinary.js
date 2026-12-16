@@ -7,6 +7,14 @@ export function cloudinaryConfigured() {
   return Boolean(n && k && s && !n.startsWith('your-'));
 }
 
+// A Cloudinary API key is digits only. A value with letters is usually the API secret pasted into the key
+// setting. Returns a message for the owner, or null when the key looks right. Never includes the value.
+export function cloudinaryKeyProblem(key) {
+  if (!key) return 'The Cloudinary API key is missing on the server';
+  if (!/^\d+$/.test(key)) return 'The Cloudinary API key on the server must be the API key, not the API secret. Ask the admin to fix it.';
+  return null;
+}
+
 let configured = false;
 export function getCloudinary() {
   if (!configured) {
